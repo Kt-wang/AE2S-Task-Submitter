@@ -1,18 +1,18 @@
 {
   "variants": {
     "facing=north": {
-      "model": "ae2s_task_submitter:block/task_submitter"
+      "model": "ae2s_task_submitter:task_submitter"
     },
     "facing=south": {
-      "model": "ae2s_task_submitter:block/task_submitter",
+      "model": "ae2s_task_submitter:task_submitter",
       "y": 180
     },
     "facing=west": {
-      "model": "ae2s_task_submitter:block/task_submitter",
+      "model": "ae2s_task_submitter:task_submitter",
       "y": 270
     },
     "facing=east": {
-      "model": "ae2s_task_submitter:block/task_submitter",
+      "model": "ae2s_task_submitter:task_submitter",
       "y": 90
     }
   }
