@@ -63,7 +63,7 @@ public class GuiTaskSubmitter extends GuiContainer {
     @Override
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         FontRenderer font = this.fontRenderer;
-        font.drawString(I18n.format("gui.ae2s_task_submitter.title"), 8, 8, 0xE6EEF8);
+        font.drawString(I18n.format("gui.ae2s_task_submitter.title"), 8, 8, 0x404040);
 
         byte state = this.tile.getStatus();
         String statusKey;
@@ -71,20 +71,20 @@ public class GuiTaskSubmitter extends GuiContainer {
         switch (state) {
             case TileTaskSubmitter.STATUS_ACTIVE:
                 statusKey = "gui.ae2s_task_submitter.status.active";
-                statusColor = 0x53E6A0;
+                statusColor = 0x2E7D46;
                 break;
             case TileTaskSubmitter.STATUS_NO_CHANNEL:
                 statusKey = "gui.ae2s_task_submitter.status.no_channel";
-                statusColor = 0xFFC65C;
+                statusColor = 0xB4761F;
                 break;
             case TileTaskSubmitter.STATUS_NO_TEAM:
                 statusKey = "gui.ae2s_task_submitter.status.no_team";
-                statusColor = 0xFFA45C;
+                statusColor = 0xB05A22;
                 break;
             case TileTaskSubmitter.STATUS_NO_GRID:
             default:
                 statusKey = "gui.ae2s_task_submitter.status.no_grid";
-                statusColor = 0xFF6B6B;
+                statusColor = 0xB03A3A;
                 break;
         }
         Gui.drawRect(9, 26, 13, 30, statusColor);
@@ -93,9 +93,9 @@ public class GuiTaskSubmitter extends GuiContainer {
         String hintKey = this.tile.isAutoConsume()
             ? "gui.ae2s_task_submitter.hint.consume"
             : "gui.ae2s_task_submitter.hint.detect";
-        font.drawString(I18n.format(hintKey), 8, 70, 0x93A0B4);
+        font.drawString(I18n.format(hintKey), 8, 70, 0x5A6070);
         font.drawString(I18n.format("gui.ae2s_task_submitter.completed", this.tile.getCompletedLastScan()), 8, 84,
-            0x93A0B4
+            0x5A6070
         );
     }
 
@@ -122,7 +122,7 @@ public class GuiTaskSubmitter extends GuiContainer {
             this.drawTexturedModalRect(this.x, this.y, u, BUTTON_TEXTURE_V, this.width, this.height);
             if (hovered) {
                 GlStateManager.enableBlend();
-                Gui.drawRect(this.x + 1, this.y + 1, this.x + this.width - 1, this.y + this.height - 1, 0x1FFFFFFF);
+                Gui.drawRect(this.x + 1, this.y + 1, this.x + this.width - 1, this.y + this.height - 1, 0x22000000);
                 GlStateManager.disableBlend();
             }
 
@@ -130,9 +130,7 @@ public class GuiTaskSubmitter extends GuiContainer {
                     ? "gui.ae2s_task_submitter.consume.on"
                     : "gui.ae2s_task_submitter.consume.off"
             );
-            this.drawCenteredString(fontRenderer, label, this.x + this.width / 2, this.y + 6,
-                enabled ? 0xE8FDFF : 0xC3CBD9
-            );
+            this.drawCenteredString(fontRenderer, label, this.x + this.width / 2, this.y + 6, 0x1F1F1F);
         }
 
         @Override
