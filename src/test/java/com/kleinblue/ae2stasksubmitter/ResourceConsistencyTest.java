@@ -264,4 +264,86 @@ class ResourceConsistencyTest {
             .isEqualTo(MOD_ID + ":block/task_submitter");
     }
 
+    @Test
+    void blockRendersItsOwnModel() {
+        // BlockContainer answers EnumBlockRenderType.INVISIBLE, so a block model alone never reaches the world.
+        Path block = JAVA_SOURCES.resolve("com")
+            .resolve("kleinblue")
+            .resolve("ae2stasksubmitter")
+            .resolve("block")
+            .resolve("BlockTaskSubmitter.java");
+        String source = read(block);
+        assertThat(source)
+            .as("the block must opt back into EnumBlockRenderType.MODEL to be drawn in the world")
+            .contains("public EnumBlockRenderType getRenderType(IBlockState state)")
+            .contains("return EnumBlockRenderType.MODEL;");
+    }
+
+    @Test
+    void onlyOneSubmitterPerNetworkIsAllowed() {
+        Path tile = JAVA_SOURCES.resolve("com")
+            .resolve("kleinblue")
+            .resolve("ae2stasksubmitter")
+            .resolve("block")
+            .resolve("TileTaskSubmitter.java");
+        String source = read(tile);
+        assertThat(source)
+            .as("the submitter must ask the per-network registry before it scans")
+            .contains("GridOwner.claim(grid, this,");
+        assertThat(source)
+            .as("a submitter that lost the network slot must say so instead of working")
+            .contains("STATUS_DUPLICATE");
+    }
+
+    @Test
+    void creativeTabIsOwnedAndTranslated() {
+        Path block = JAVA_SOURCES.resolve("com")
+            .resolve("kleinblue")
+            .resolve("ae2stasksubmitter")
+            .resolve("block")
+            .resolve("BlockTaskSubmitter.java");
+        String source = read(block);
+        assertThat(source)
+            .as("the block must sit in the mod's own creative tab")
+            .contains("setCreativeTab(ModCreativeTabs.MAIN)");
+        assertThat(source).as("the block must not be parked in a vanilla tab").doesNotContain("CreativeTabs.REDSTONE");
+
+        for (String locale : new String[] { "en_us", "zh_cn" }) {
+            String lang = read(RESOURCES.resolve("assets").resolve(MOD_ID).resolve("lang").resolve(locale + ".lang"));
+            String key = "itemGroup." + MOD_ID + "=";
+            int start = lang.indexOf(key);
+            assertThat(start).as("%s does not name the creative tab", locale).isNotNegative();
+            int end = lang.indexOf('\n', start);
+            String value = lang.substring(start + key.length(), end < 0 ? lang.length() : end).trim();
+            assertThat(value).as("%s has an empty creative tab name", locale).isNotEmpty();
+        }
+    }
+
+    @Test
+    void scanCostDoesNotGrowWithTheDisk() {
+        Path block = JAVA_SOURCES.resolve("com")
+            .resolve("kleinblue")
+            .resolve("ae2stasksubmitter")
+            .resolve("block")
+            .resolve("TileTaskSubmitter.java");
+        String source = read(block);
+        assertThat(source)
+            .as("a scan must not copy every key on the network, or a huge disk makes every tick slower")
+            .doesNotContain("cachedInventory.forEach(");
+        assertThat(source)
+            .as("the submitter must look stacks up through the item index")
+            .contains("inventoryIndex.refresh(");
+        assertThat(source).as("tasks must be spread over several scans").contains("Config.tasksPerScan");
+
+        Path index = JAVA_SOURCES.resolve("com")
+            .resolve("kleinblue")
+            .resolve("ae2stasksubmitter")
+            .resolve("storage")
+            .resolve("InventoryIndex.java");
+        assertThat(index).as("the item index must exist").exists();
+        assertThat(read(index))
+            .as("the index must group keys by item so a lookup costs one map access")
+            .contains("computeIfAbsent(itemKey.getItem()");
+    }
+
 }

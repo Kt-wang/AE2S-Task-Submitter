@@ -73,6 +73,10 @@ public class GuiTaskSubmitter extends GuiContainer {
                 statusKey = "gui.ae2s_task_submitter.status.active";
                 statusColor = 0x2E7D46;
                 break;
+            case TileTaskSubmitter.STATUS_DUPLICATE:
+                statusKey = "gui.ae2s_task_submitter.status.duplicate";
+                statusColor = 0x6A4B9E;
+                break;
             case TileTaskSubmitter.STATUS_NO_CHANNEL:
                 statusKey = "gui.ae2s_task_submitter.status.no_channel";
                 statusColor = 0xB4761F;

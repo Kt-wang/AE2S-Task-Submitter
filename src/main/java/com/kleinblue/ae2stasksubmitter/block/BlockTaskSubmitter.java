@@ -5,6 +5,7 @@
 package com.kleinblue.ae2stasksubmitter.block;
 
 import com.kleinblue.ae2stasksubmitter.AE2STaskSubmitter;
+import com.kleinblue.ae2stasksubmitter.ModCreativeTabs;
 import com.kleinblue.ae2stasksubmitter.Tags;
 import com.kleinblue.ae2stasksubmitter.common.GuiHandler;
 
@@ -14,11 +15,11 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.properties.PropertyDirection;
 import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumBlockRenderType;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.Mirror;
@@ -40,13 +41,25 @@ public class BlockTaskSubmitter extends BlockContainer {
         this.setTranslationKey(Tags.MOD_ID + ".task_submitter");
         this.setHardness(3.0F);
         this.setResistance(8.0F);
-        this.setCreativeTab(CreativeTabs.REDSTONE);
+        this.setCreativeTab(ModCreativeTabs.MAIN);
         this.setDefaultState(this.blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
     }
 
     @Override
     public TileEntity createNewTileEntity(World worldIn, int meta) {
         return new TileTaskSubmitter();
+    }
+
+    /**
+     * {@link BlockContainer} reports {@link EnumBlockRenderType#INVISIBLE} for every state, which is meant for blocks
+     * that have nothing but a tile entity renderer. This one has a real block model, so it has to opt back in.
+     *
+     * @param state the state being rendered
+     * @return the render type used for this block
+     */
+    @Override
+    public EnumBlockRenderType getRenderType(IBlockState state) {
+        return EnumBlockRenderType.MODEL;
     }
 
     @Override

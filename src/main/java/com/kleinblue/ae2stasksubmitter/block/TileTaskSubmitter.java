@@ -25,11 +25,16 @@ import com.feed_the_beast.ftbquests.quest.task.ItemTask;
 import com.feed_the_beast.ftbquests.quest.task.TaskData;
 import com.kleinblue.ae2stasksubmitter.Config;
 import com.kleinblue.ae2stasksubmitter.ModBlocks;
+import com.kleinblue.ae2stasksubmitter.grid.GridOwner;
+import com.kleinblue.ae2stasksubmitter.quest.ConsumePolicy;
 import com.kleinblue.ae2stasksubmitter.quest.QuestTaskCache;
 import com.kleinblue.ae2stasksubmitter.quest.SubmissionPlan;
+import com.kleinblue.ae2stasksubmitter.quest.TargetCache;
+import com.kleinblue.ae2stasksubmitter.storage.InventoryIndex;
 
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -48,7 +53,8 @@ import java.util.UUID;
 
 /**
  * Periodically checks the ME network it is attached to for the items FTB Quests item tasks ask for, and completes
- * those tasks. When auto consume is enabled the required items are extracted from the network first.
+ * those tasks. Tasks that FTB marks as consuming items are paid out of the network first, and are skipped while the
+ * auto consume switch is off; tasks that only detect items are never touched.
  */
 public class TileTaskSubmitter extends TileEntity implements ITickable, IGridConnectedTile {
 
@@ -56,6 +62,7 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     public static final byte STATUS_NO_CHANNEL = 1;
     public static final byte STATUS_NO_TEAM = 2;
     public static final byte STATUS_ACTIVE = 3;
+    public static final byte STATUS_DUPLICATE = 4;
 
     private static final String TAG_OWNER = "Owner";
     private static final String TAG_AUTO_CONSUME = "AutoConsume";
@@ -65,6 +72,13 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     private final IManagedGridNode mainNode;
     private final IActionSource actionSource;
     private final Map<Integer, Long> cooldowns = new HashMap<>();
+    private final InventoryIndex inventoryIndex = new InventoryIndex();
+    private final Map<AEKey, Long> reserved = new HashMap<>();
+    private final List<AEItemKey> candidateKeys = new ArrayList<>();
+
+    private long[] scratchAmounts = new long[0];
+    private boolean[] scratchMatches = new boolean[0];
+    private int taskCursor;
 
     private UUID ownerId;
     private boolean autoConsume;
@@ -126,6 +140,12 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
             this.publishState(STATUS_NO_GRID, 0);
             return;
         }
+        // Only a submitter that is actually able to work holds the network slot, so a misconfigured one cannot block
+        // a working one for the whole session.
+        if (!GridOwner.claim(grid, this, Config.scanIntervalTicks * 2L + 40L)) {
+            this.publishState(STATUS_DUPLICATE, 0);
+            return;
+        }
 
         List<ItemTask> tasks = QuestTaskCache.get();
         if (tasks.isEmpty()) {
@@ -133,39 +153,34 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
             return;
         }
 
+        // The index is rebuilt at most once every few seconds, so a scan costs one lookup per stack a task can use
+        // instead of one walk over every key on the network. A huge disk therefore does not make the scan slower.
         KeyCounter cachedInventory = storageService.getCachedInventory();
-        Map<AEKey, Long> pool = new HashMap<>();
-        List<AEItemKey> itemKeys = new ArrayList<>();
-        if (cachedInventory != null) {
-            cachedInventory.forEach((key, amount) -> {
-                if (amount <= 0 || !(key instanceof AEItemKey)) {
-                    return;
-                }
-                pool.put(key, amount);
-                itemKeys.add((AEItemKey) key);
-            });
-        }
-
         long now = this.getWorld().getTotalWorldTime();
+        this.inventoryIndex.refresh(cachedInventory, now, Config.inventoryIndexTicks);
         this.cooldowns.entrySet().removeIf(entry -> entry.getValue() <= now);
+        this.reserved.clear();
 
-        long[] amounts = new long[itemKeys.size()];
-        boolean[] matches = new boolean[itemKeys.size()];
-        for (int i = 0; i < amounts.length; i++) {
-            amounts[i] = pool.get(itemKeys.get(i));
+        boolean defaultConsumeItems = ServerQuestFile.INSTANCE.defaultTeamConsumeItems;
+
+        // Tasks are spread over several scans, so a quest book with thousands of item tasks cannot spike a tick.
+        if (this.taskCursor >= tasks.size()) {
+            this.taskCursor = 0;
         }
-
+        int budget = Math.min(tasks.size(), Config.tasksPerScan);
         int completed = 0;
-        for (ItemTask task : tasks) {
-            if (this.trySubmit(task, questData, storage, pool, itemKeys, amounts, matches, now)) {
+        for (int i = 0; i < budget; i++) {
+            ItemTask task = tasks.get(this.taskCursor);
+            this.taskCursor = (this.taskCursor + 1) % tasks.size();
+            if (this.trySubmit(task, questData, defaultConsumeItems, storage, cachedInventory, now)) {
                 completed++;
             }
         }
         this.publishState(STATUS_ACTIVE, completed);
     }
 
-    private boolean trySubmit(ItemTask task, QuestData questData, MEStorage storage, Map<AEKey, Long> pool,
-        List<AEItemKey> itemKeys, long[] amounts, boolean[] matches, long now
+    private boolean trySubmit(ItemTask task, QuestData questData, boolean defaultConsumeItems, MEStorage storage,
+        KeyCounter inventory, long now
     ) {
         if (task.invalid) {
             return false;
@@ -175,6 +190,11 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
             return false;
         }
         if (task.onlyFromCrafting.isTrue()) {
+            return false;
+        }
+        // FTB resolves the task's own tristate against the quest file default, exactly like ItemTask#canInsertItem.
+        boolean taskConsumes = task.consumeItems != null && task.consumeItems.get(defaultConsumeItems);
+        if (!ConsumePolicy.maySubmit(taskConsumes, this.autoConsume)) {
             return false;
         }
         if (!task.canStart(questData)) {
@@ -191,15 +211,21 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
             return false;
         }
 
+        this.collectCandidates(task, inventory);
+        int candidates = this.candidateKeys.size();
+        this.ensureScratch(candidates);
         long covered = 0L;
         int used = 0;
-        for (int i = 0; i < itemKeys.size(); i++) {
-            matches[i] = false;
-            if (amounts[i] <= 0 || !accepts(task, itemKeys.get(i))) {
+        for (int i = 0; i < candidates; i++) {
+            AEItemKey key = this.candidateKeys.get(i);
+            long available = this.availableIn(inventory, key);
+            this.scratchAmounts[i] = available;
+            this.scratchMatches[i] = false;
+            if (available <= 0 || !accepts(task, key)) {
                 continue;
             }
-            matches[i] = true;
-            covered += amounts[i];
+            this.scratchMatches[i] = true;
+            covered += available;
             used = i + 1;
             if (covered >= needed) {
                 break;
@@ -209,11 +235,11 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
             return false;
         }
 
-        SubmissionPlan plan = SubmissionPlan.plan(needed, amounts, matches, used);
+        SubmissionPlan plan = SubmissionPlan.plan(needed, this.scratchAmounts, this.scratchMatches, used);
         if (plan == null) {
             return false;
         }
-        if (this.autoConsume && !this.consume(plan, storage, pool, itemKeys, amounts)) {
+        if (taskConsumes && !this.consume(plan, storage)) {
             return false;
         }
 
@@ -225,31 +251,80 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
             return false;
         }
         taskData.addProgress(needed);
-        if (!this.autoConsume) {
+        if (!taskConsumes) {
             this.cooldowns.put(task.id, now + Config.repeatCooldownTicks);
         }
         return true;
     }
 
-    private boolean consume(SubmissionPlan plan, MEStorage storage, Map<AEKey, Long> pool, List<AEItemKey> itemKeys,
-        long[] amounts
-    ) {
+    private boolean consume(SubmissionPlan plan, MEStorage storage) {
         long remaining = plan.needed();
         for (int i = 0; i < plan.size() && remaining > 0; i++) {
             long wanted = plan.take(i);
             if (wanted <= 0) {
                 continue;
             }
-            AEItemKey key = itemKeys.get(i);
+            AEItemKey key = this.candidateKeys.get(i);
             long extracted = storage.extract(key, wanted, Actionable.MODULATE, this.actionSource);
             if (extracted <= 0) {
                 continue;
             }
             remaining -= extracted;
-            pool.put(key, pool.get(key) - extracted);
-            amounts[i] -= extracted;
+            this.reserved.merge(key, extracted, Long::sum);
         }
         return remaining <= 0;
+    }
+
+    /**
+     * Collects the stacks a task could be paid with: the exact stacks it asks for plus every other stack of the same
+     * item types, which covers damage and NBT variants the task itself treats as equal.
+     *
+     * @param task      the task being attempted
+     * @param inventory the cached inventory of the network
+     */
+    private void collectCandidates(ItemTask task, KeyCounter inventory) {
+        this.candidateKeys.clear();
+        TargetCache.Targets targets = TargetCache.get(task);
+        if (targets.isWide()) {
+            // A filter task can accept a large share of the pack; only such a task pays for a walk over the index.
+            for (List<AEItemKey> group : this.inventoryIndex.groups()) {
+                for (int i = 0; i < group.size(); i++) {
+                    AEItemKey key = group.get(i);
+                    if (this.availableIn(inventory, key) > 0 && accepts(task, key)) {
+                        this.candidateKeys.add(key);
+                    }
+                }
+            }
+            return;
+        }
+        for (AEItemKey key : targets.exact()) {
+            this.addCandidate(key);
+        }
+        for (Item item : targets.items()) {
+            for (AEItemKey key : this.inventoryIndex.candidates(item)) {
+                this.addCandidate(key);
+            }
+        }
+    }
+
+    private void addCandidate(AEItemKey key) {
+        if (key != null && !this.candidateKeys.contains(key)) {
+            this.candidateKeys.add(key);
+        }
+    }
+
+    private long availableIn(KeyCounter inventory, AEItemKey key) {
+        if (inventory == null) {
+            return 0L;
+        }
+        return inventory.get(key) - this.reserved.getOrDefault(key, 0L);
+    }
+
+    private void ensureScratch(int size) {
+        if (this.scratchAmounts.length < size) {
+            this.scratchAmounts = new long[size];
+            this.scratchMatches = new boolean[size];
+        }
     }
 
     private QuestData resolveQuestData() {
@@ -347,12 +422,14 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     @Override
     public void onChunkUnload() {
         super.onChunkUnload();
+        GridOwner.release(this.mainNode.getGrid(), this);
         this.mainNode.destroy();
     }
 
     @Override
     public void invalidate() {
         super.invalidate();
+        GridOwner.release(this.mainNode.getGrid(), this);
         this.mainNode.destroy();
     }
 

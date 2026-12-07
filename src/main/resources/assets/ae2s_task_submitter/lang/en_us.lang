@@ -1,14 +1,16 @@
 tile.ae2s_task_submitter.task_submitter.name=Task Submitter
+itemGroup.ae2s_task_submitter=AE2S Task Submitter
 
 gui.ae2s_task_submitter.title=Task Submitter
 gui.ae2s_task_submitter.status.active=Connected, scanning quest tasks
 gui.ae2s_task_submitter.status.no_channel=On the network, waiting for a channel or power
 gui.ae2s_task_submitter.status.no_team=Owner has no quest team
 gui.ae2s_task_submitter.status.no_grid=Not connected to an ME network
+gui.ae2s_task_submitter.status.duplicate=Only one submitter per network
 gui.ae2s_task_submitter.consume.on=Auto consume: ON
 gui.ae2s_task_submitter.consume.off=Auto consume: OFF
-gui.ae2s_task_submitter.hint.consume=Required items are pulled out of the network.
-gui.ae2s_task_submitter.hint.detect=Items are only detected, nothing is pulled out.
+gui.ae2s_task_submitter.hint.consume=Items the tasks ask for are pulled out of the network.
+gui.ae2s_task_submitter.hint.detect=Detect only, nothing is pulled out; tasks that must consume items are skipped.
 gui.ae2s_task_submitter.completed=Tasks completed last scan: %s
 
-jei.ae2s_task_submitter.desc=Place it against an ME network. Every second it reads the network storage and looks for FTB Quests item tasks that the network can fully pay for. When a task can be paid, it is completed for the quest team of the player who placed the block. With auto consume ON the required items are also extracted from the network; with it OFF they are only detected, so nothing is consumed.
+jei.ae2s_task_submitter.desc=Place it against an ME network. Every second it reads the network storage and looks for FTB Quests item tasks that the network can fully pay for. When a task can be paid, it is completed for the quest team of the player who placed the block. Whether items are consumed follows each task's own setting: a task that consumes items is only completed with auto consume ON, when its items are extracted from the network, and is skipped while the switch is off; a task that does not consume items only has its stock detected and never loses a single item. Only one submitter works per ME network, the others switch themselves off.
