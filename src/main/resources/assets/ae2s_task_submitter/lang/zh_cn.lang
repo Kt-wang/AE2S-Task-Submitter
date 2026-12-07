@@ -1,0 +1,14 @@
+tile.ae2s_task_submitter.task_submitter.name=任务提交器
+
+gui.ae2s_task_submitter.title=任务提交器
+gui.ae2s_task_submitter.status.active=已连接，正在巡检任务
+gui.ae2s_task_submitter.status.no_channel=已接入，等待频道或电力
+gui.ae2s_task_submitter.status.no_team=放置者没有所属任务队伍
+gui.ae2s_task_submitter.status.no_grid=未连接到 ME 网络
+gui.ae2s_task_submitter.consume.on=自动消耗：开
+gui.ae2s_task_submitter.consume.off=自动消耗：关
+gui.ae2s_task_submitter.hint.consume=会把所需物品从网络中抽走。
+gui.ae2s_task_submitter.hint.detect=只检测物品，不抽取任何物品。
+gui.ae2s_task_submitter.completed=上次巡检完成任务数：%s
+
+jei.ae2s_task_submitter.desc=贴在 ME 网络上即可工作。每秒读取一次网络存储，找出网络能够全额支付的 FTB 任务（物品类），满足后自动为放置者所在的任务队伍完成任务。自动消耗开启时会把所需物品从网络中抽走；关闭时只检测不消耗。

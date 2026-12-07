@@ -1,0 +1,8 @@
+{
+  "parent": "block/orientable",
+  "textures": {
+    "top": "ae2s_task_submitter:blocks/task_submitter_top",
+    "front": "ae2s_task_submitter:blocks/task_submitter_front",
+    "side": "ae2s_task_submitter:blocks/task_submitter_side"
+  }
+}
