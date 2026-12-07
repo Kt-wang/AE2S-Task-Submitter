@@ -10,6 +10,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
@@ -55,8 +56,11 @@ public class MessageAutoConsume implements IMessage {
                 if (player.getDistanceSq(message.pos.getX() + 0.5D, message.pos.getY() + 0.5D, message.pos.getZ() + 0.5D) > 64.0D) {
                     return;
                 }
+                if (!player.canPlayerEdit(message.pos, EnumFacing.UP, player.getHeldItemMainhand())) {
+                    return;
+                }
                 TileEntity tileEntity = world.getTileEntity(message.pos);
-                if (tileEntity instanceof TileTaskSubmitter) {
+                if (tileEntity instanceof TileTaskSubmitter && ((TileTaskSubmitter) tileEntity).mayUse(player)) {
                     ((TileTaskSubmitter) tileEntity).setAutoConsume(message.value);
                 }
             });

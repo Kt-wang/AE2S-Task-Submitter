@@ -344,6 +344,133 @@ class ResourceConsistencyTest {
         assertThat(read(index))
             .as("the index must group keys by item so a lookup costs one map access")
             .contains("computeIfAbsent(itemKey.getItem()");
+        assertThat(read(index))
+            .as("the index must only keep the item types tasks ask for, or every machine pays for its whole disk")
+            .contains("needed.contains(itemKey.getItem()");
+        assertThat(source)
+            .as("the index restriction must come from the shared quest book, not from one network")
+            .contains("TargetCache.required()");
+    }
+
+    @Test
+    void statsCommandIsRegisteredAndReadable() {
+        Path command = JAVA_SOURCES.resolve("com")
+            .resolve("kleinblue")
+            .resolve("ae2stasksubmitter")
+            .resolve("command")
+            .resolve("CommandStats.java");
+        assertThat(command).as("the stats command must exist").exists();
+        assertThat(read(command))
+            .as("the command must be callable as /ae2sts")
+            .contains("return \"ae2sts\";")
+            .contains("getRequiredPermissionLevel()");
+        Path main = JAVA_SOURCES.resolve("com")
+            .resolve("kleinblue")
+            .resolve("ae2stasksubmitter")
+            .resolve("AE2STaskSubmitter.java");
+        assertThat(read(main))
+            .as("the command has to be registered when the server starts")
+            .contains("registerServerCommand(new CommandStats())");
+
+        Path block = JAVA_SOURCES.resolve("com")
+            .resolve("kleinblue")
+            .resolve("ae2stasksubmitter")
+            .resolve("block")
+            .resolve("TileTaskSubmitter.java");
+        String tile = read(block);
+        assertThat(tile)
+            .as("the command needs a list of loaded submitters")
+            .contains("public static List<TileTaskSubmitter> loaded()");
+        assertThat(tile)
+            .as("a scan has to be timed, or the command has nothing to report")
+            .contains("this.recordScan(System.nanoTime() - start)");
+        assertThat(tile).as("a submitter that is gone must leave the list").contains("LOADED.remove(this)");
+    }
+
+    @Test
+    void extractionIsCheckedAndReversible() {
+        Path block = JAVA_SOURCES.resolve("com")
+            .resolve("kleinblue")
+            .resolve("ae2stasksubmitter")
+            .resolve("block")
+            .resolve("TileTaskSubmitter.java");
+        String source = read(block);
+        assertThat(source)
+            .as("a plan built from the cached inventory must be simulated before anything is taken")
+            .contains("Actionable.SIMULATE");
+        assertThat(source)
+            .as("a short extraction has to put the already taken items back")
+            .contains("private void refund(MEStorage storage, Map<AEKey, Long> taken)")
+            .contains("storage.insert(key, amount, Actionable.MODULATE");
+        assertThat(source)
+            .as("addProgress can refuse silently, so the progress has to be compared")
+            .contains("if (taskData.progress <= before) {");
+        assertThat(source)
+            .as("items must not be taken before the task data exists")
+            .contains("Map<AEKey, Long> taken = taskConsumes ? this.consume(plan, storage) : null;");
+    }
+
+    @Test
+    void submitterOnlyServesItsOwnTeam() {
+        String block = read(JAVA_SOURCES.resolve("com")
+                .resolve("kleinblue")
+                .resolve("ae2stasksubmitter")
+                .resolve("block")
+                .resolve("BlockTaskSubmitter.java")
+        );
+        assertThat(block)
+            .as("the block must respect the game's own edit rules before opening the gui")
+            .contains("player.canPlayerEdit(pos, side, player.getHeldItem(hand))");
+        assertThat(block).as("a stranger must not be able to open the gui").contains("submitter.mayUse(player)");
+
+        String container = read(JAVA_SOURCES.resolve("com")
+                .resolve("kleinblue")
+                .resolve("ae2stasksubmitter")
+                .resolve("container")
+                .resolve("ContainerTaskSubmitter.java")
+        );
+        assertThat(container).as("a closed gui must also drop the container").contains("this.tile.mayUse(player)");
+
+        String packet = read(JAVA_SOURCES.resolve("com")
+                .resolve("kleinblue")
+                .resolve("ae2stasksubmitter")
+                .resolve("network")
+                .resolve("MessageAutoConsume.java")
+        );
+        assertThat(packet)
+            .as("the switch has to be validated server side, the client can send anything")
+            .contains("((TileTaskSubmitter) tileEntity).mayUse(player)")
+            .contains("player.canPlayerEdit(message.pos, EnumFacing.UP, player.getHeldItemMainhand())");
+    }
+
+    @Test
+    void aFailingScanCannotKillTheServerTick() {
+        String source = read(JAVA_SOURCES.resolve("com")
+                .resolve("kleinblue")
+                .resolve("ae2stasksubmitter")
+                .resolve("block")
+                .resolve("TileTaskSubmitter.java")
+        );
+        assertThat(source)
+            .as("third party tasks and storage providers may throw, and an escaping exception kills the tick")
+            .contains("try {\n            this.scanNetwork();\n        } catch (RuntimeException error) {")
+            .contains("this.publishState(STATUS_ERROR, 0)")
+            .contains("this.reportScanFailure(error)");
+
+        assertThat(source)
+            .as("a repeatable task must not be finished again on the very next scan")
+            .doesNotContain("if (!taskConsumes) {\n            this.cooldowns.put");
+
+        String gui = read(JAVA_SOURCES.resolve("com")
+                .resolve("kleinblue")
+                .resolve("ae2stasksubmitter")
+                .resolve("client")
+                .resolve("GuiTaskSubmitter.java")
+        );
+        assertThat(gui)
+            .as("the new state needs a key, a colour and a translated line")
+            .contains("TileTaskSubmitter.STATUS_ERROR")
+            .contains("gui.ae2s_task_submitter.status.error");
     }
 
 }

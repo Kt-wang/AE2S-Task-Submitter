@@ -34,6 +34,10 @@ public class ContainerTaskSubmitter extends Container {
         if (this.tile.getWorld().getTileEntity(this.tile.getPos()) != this.tile) {
             return false;
         }
+        // Only the server decides this; asking on the client would close the gui it just opened.
+        if (!player.world.isRemote && !this.tile.mayUse(player)) {
+            return false;
+        }
         return player.getDistanceSq(this.tile.getPos().getX() + 0.5D, this.tile.getPos().getY() + 0.5D,
                 this.tile.getPos().getZ() + 0.5D
             ) <=

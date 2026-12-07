@@ -5,6 +5,7 @@
 package com.kleinblue.ae2stasksubmitter;
 
 import com.kleinblue.ae2stasksubmitter.block.TileTaskSubmitter;
+import com.kleinblue.ae2stasksubmitter.command.CommandStats;
 import com.kleinblue.ae2stasksubmitter.common.CommonProxy;
 import com.kleinblue.ae2stasksubmitter.network.PacketHandler;
 
@@ -14,6 +15,7 @@ import net.minecraftforge.fml.common.SidedProxy;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 
 @Mod(modid = Tags.MOD_ID, name = Tags.MOD_NAME, version = Tags.VERSION,
@@ -44,6 +46,11 @@ public class AE2STaskSubmitter {
     @Mod.EventHandler
     public void postInit(FMLPostInitializationEvent event) {
         proxy.postInit(event);
+    }
+
+    @Mod.EventHandler
+    public void serverStarting(FMLServerStartingEvent event) {
+        event.registerServerCommand(new CommandStats());
     }
 
 }

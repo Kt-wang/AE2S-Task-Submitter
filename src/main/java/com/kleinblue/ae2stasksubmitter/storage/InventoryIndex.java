@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Turns one lookup by item type into every stack the network holds for that item.
@@ -41,6 +42,36 @@ public final class InventoryIndex {
     private KeyCounter source;
     private int sourceSize = -1;
     private long builtAt = Long.MIN_VALUE;
+    private int rebuilds;
+
+    /**
+     * Returns how many keys the index currently holds.
+     *
+     * @return the number of indexed stacks
+     */
+    public int keyCount() {
+        int count = 0;
+        for (List<AEItemKey> keys : this.byItem.values()) {
+            count += keys.size();
+        }
+        return count;
+    }
+
+    /**
+     * Returns how often the index had to be rebuilt since this submitter was placed.
+     *
+     * @return the rebuild counter
+     */
+    public int rebuilds() {
+        return this.rebuilds;
+    }
+
+    /**
+     * Forgets how often the index was rebuilt, so a fresh measurement can be taken.
+     */
+    public void resetRebuilds() {
+        this.rebuilds = 0;
+    }
 
     /**
      * Returns every stack of one item type the last rebuild saw.
@@ -69,8 +100,10 @@ public final class InventoryIndex {
      * @param inventory   the cached inventory of the network, may be {@code null}
      * @param now         current world time
      * @param maxAgeTicks how long a rebuild stays valid
+     * @param needed      the item types a task can ask for
+     * @param everything  whether every item type has to be indexed, because a task uses a filter
      */
-    public void refresh(KeyCounter inventory, long now, int maxAgeTicks) {
+    public void refresh(KeyCounter inventory, long now, int maxAgeTicks, Set<Item> needed, boolean everything) {
         if (inventory == null) {
             if (this.source != null || !this.byItem.isEmpty()) {
                 this.byItem.clear();
@@ -91,16 +124,19 @@ public final class InventoryIndex {
                 return;
             }
         }
-        rebuild(inventory, size, now);
+        rebuild(inventory, size, now, needed, everything);
     }
 
-    private void rebuild(KeyCounter inventory, int size, long now) {
+    private void rebuild(KeyCounter inventory, int size, long now, Set<Item> needed, boolean everything) {
         this.byItem.clear();
         inventory.forEach((key, amount) -> {
             if (amount <= 0 || !(key instanceof AEItemKey)) {
                 return;
             }
             AEItemKey itemKey = (AEItemKey) key;
+            if (!everything && !needed.contains(itemKey.getItem())) {
+                return;
+            }
             this.byItem.computeIfAbsent(itemKey.getItem(), item -> new ArrayList<>(2)).add(itemKey);
         });
         for (List<AEItemKey> keys : this.byItem.values()) {
@@ -109,6 +145,7 @@ public final class InventoryIndex {
         this.source = inventory;
         this.sourceSize = size;
         this.builtAt = now;
+        this.rebuilds++;
     }
 
 }

@@ -26,6 +26,7 @@ import net.minecraft.util.Mirror;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Rotation;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 
 /**
@@ -89,10 +90,17 @@ public class BlockTaskSubmitter extends BlockContainer {
         if (world.isRemote) {
             return true;
         }
+        if (!player.canPlayerEdit(pos, side, player.getHeldItem(hand))) {
+            return true;
+        }
 
         TileEntity tileEntity = world.getTileEntity(pos);
         if (tileEntity instanceof TileTaskSubmitter) {
             TileTaskSubmitter submitter = (TileTaskSubmitter) tileEntity;
+            if (!submitter.mayUse(player)) {
+                player.sendStatusMessage(new TextComponentTranslation("gui.ae2s_task_submitter.not_owner"), true);
+                return true;
+            }
             submitter.claimOwner(player);
             player.openGui(AE2STaskSubmitter.instance, GuiHandler.ID, world, pos.getX(), pos.getY(), pos.getZ());
         }

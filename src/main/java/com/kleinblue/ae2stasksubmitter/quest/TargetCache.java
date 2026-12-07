@@ -12,6 +12,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +38,54 @@ public final class TargetCache {
 
     private static final Map<ItemTask, Targets> CACHE = new WeakHashMap<>();
 
+    private static Required required;
+    private static List<ItemTask> requiredSource;
+
     private TargetCache() { }
+
+    /**
+     * Returns the item types the whole quest book asks for.
+     *
+     * <p>
+     * Every submitter indexes its own network, so on a server with one machine per team the index would otherwise hold
+     * every stack of every island. Only the item types a task can actually ask for are worth keeping, and that set is
+     * shared, so the memory of an index follows the quest book instead of the disks.
+     *
+     * <p>
+     * A task entry that is an ItemFilters filter can match items it does not name, so a single filter makes this report
+     * {@link Required#isEverything() everything} and callers keep the whole index.
+     *
+     * @return the item types the quest book needs
+     */
+    public static synchronized Required required() {
+        List<ItemTask> tasks = QuestTaskCache.get();
+        long now = System.currentTimeMillis();
+        if (required != null && requiredSource == tasks && now - required.builtAt < TTL_MS) {
+            return required;
+        }
+        Set<Item> items = new HashSet<>();
+        boolean everything = false;
+        for (ItemTask task : tasks) {
+            for (ItemStack entry : task.items) {
+                if (entry.isEmpty()) {
+                    continue;
+                }
+                if (ItemFiltersAPI.isFilter(entry)) {
+                    everything = true;
+                    break;
+                }
+                if (entry.getItem() != null) {
+                    items.add(entry.getItem());
+                }
+            }
+            if (everything) {
+                break;
+            }
+        }
+        required = new Required(everything ? Collections.emptySet() : items, everything, now);
+        requiredSource = tasks;
+        return required;
+    }
 
     /**
      * Returns the resolved targets of a task, building them when they are missing or stale.
@@ -79,6 +128,41 @@ public final class TargetCache {
         List<Item> itemList = wide ? new ArrayList<>() : new ArrayList<>(items);
         List<AEItemKey> exactList = wide ? new ArrayList<>() : new ArrayList<>(exact);
         return new Targets(itemList, exactList, wide, now);
+    }
+
+    /**
+     * The item types the quest book asks for.
+     */
+    public static final class Required {
+
+        private final Set<Item> items;
+        private final boolean everything;
+        private final long builtAt;
+
+        private Required(Set<Item> items, boolean everything, long builtAt) {
+            this.items = items;
+            this.everything = everything;
+            this.builtAt = builtAt;
+        }
+
+        /**
+         * Returns the item types a task names directly.
+         *
+         * @return the needed item types, empty when filters are involved
+         */
+        public Set<Item> items() {
+            return this.items;
+        }
+
+        /**
+         * Tells whether the quest book uses filters, in which case every item type has to be indexed.
+         *
+         * @return {@code true} when the index cannot be restricted
+         */
+        public boolean isEverything() {
+            return this.everything;
+        }
+
     }
 
     /**

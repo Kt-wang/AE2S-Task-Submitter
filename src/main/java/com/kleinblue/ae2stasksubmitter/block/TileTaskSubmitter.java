@@ -25,15 +25,19 @@ import com.feed_the_beast.ftbquests.quest.task.ItemTask;
 import com.feed_the_beast.ftbquests.quest.task.TaskData;
 import com.kleinblue.ae2stasksubmitter.Config;
 import com.kleinblue.ae2stasksubmitter.ModBlocks;
+import com.kleinblue.ae2stasksubmitter.Tags;
 import com.kleinblue.ae2stasksubmitter.grid.GridOwner;
 import com.kleinblue.ae2stasksubmitter.quest.ConsumePolicy;
 import com.kleinblue.ae2stasksubmitter.quest.QuestTaskCache;
 import com.kleinblue.ae2stasksubmitter.quest.SubmissionPlan;
 import com.kleinblue.ae2stasksubmitter.quest.TargetCache;
 import com.kleinblue.ae2stasksubmitter.storage.InventoryIndex;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -42,14 +46,18 @@ import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ITickable;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraftforge.common.capabilities.Capability;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 /**
  * Periodically checks the ME network it is attached to for the items FTB Quests item tasks ask for, and completes
@@ -58,16 +66,25 @@ import java.util.UUID;
  */
 public class TileTaskSubmitter extends TileEntity implements ITickable, IGridConnectedTile {
 
+    private static final Logger LOGGER = LogManager.getLogger(Tags.MOD_ID);
+
     public static final byte STATUS_NO_GRID = 0;
     public static final byte STATUS_NO_CHANNEL = 1;
     public static final byte STATUS_NO_TEAM = 2;
     public static final byte STATUS_ACTIVE = 3;
     public static final byte STATUS_DUPLICATE = 4;
+    public static final byte STATUS_ERROR = 5;
 
     private static final String TAG_OWNER = "Owner";
     private static final String TAG_AUTO_CONSUME = "AutoConsume";
     private static final String TAG_STATUS = "Status";
     private static final String TAG_COMPLETED = "Completed";
+
+    /**
+     * Every submitter that is currently loaded, so the stats command can report on all of them without walking worlds.
+     * Weak, because a submitter that is gone must not be kept alive by this set.
+     */
+    private static final Set<TileTaskSubmitter> LOADED = Collections.newSetFromMap(new WeakHashMap<>());
 
     private final IManagedGridNode mainNode;
     private final IActionSource actionSource;
@@ -80,11 +97,18 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     private boolean[] scratchMatches = new boolean[0];
     private int taskCursor;
 
+    private long lastScanNanos;
+    private long totalScanNanos;
+    private long peakScanNanos;
+    private long totalScans;
+    private int lastScanTasks;
+
     private UUID ownerId;
     private boolean autoConsume;
     private byte status = STATUS_NO_GRID;
     private int completedLastScan;
     private int tickCounter;
+    private long nextFailureLog;
 
     public TileTaskSubmitter() {
         this.mainNode = GridHelper.createManagedNode(this, TileNodeListener.INSTANCE)
@@ -100,17 +124,81 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         return !stack.isEmpty() && task.test(stack);
     }
 
+    /**
+     * Returns every submitter that is currently loaded on this server.
+     *
+     * @return a snapshot of the loaded submitters
+     */
+    public static List<TileTaskSubmitter> loaded() {
+        return new ArrayList<>(LOADED);
+    }
+
     @Override
     public void update() {
         World world = this.getWorld();
         if (world == null || world.isRemote) {
             return;
         }
-        if (++this.tickCounter < Config.scanIntervalTicks) {
+        // Submitters placed at the same time would otherwise scan and rebuild their item index on the same tick, so a
+        // server with one submitter per team would pile every machine into a single tick. Offsetting the phase by
+        // position spreads them over the whole interval instead.
+        this.tickCounter++;
+        int phase = Math.floorMod(this.pos.getX() * 73856093 ^ this.pos.getY() * 19349663 ^ this.pos.getZ() * 83492791,
+            Config.scanIntervalTicks
+        );
+        if (Math.floorMod(this.tickCounter, Config.scanIntervalTicks) != phase) {
             return;
         }
-        this.tickCounter = 0;
-        this.scanNetwork();
+        long start = System.nanoTime();
+        try {
+            this.scanNetwork();
+        } catch (RuntimeException error) {
+            // Tasks, filters and storage providers of other mods can throw at any point of a scan, and an exception
+            // escaping a tile entity update takes the whole server tick down. The cycle is dropped, the machine says
+            // so and tries again on its next turn.
+            this.publishState(STATUS_ERROR, 0);
+            this.reportScanFailure(error);
+        } finally {
+            this.recordScan(System.nanoTime() - start);
+        }
+    }
+
+    /**
+     * Reports a failed scan without flooding the log of a machine that keeps failing.
+     *
+     * @param error what went wrong
+     */
+    private void reportScanFailure(RuntimeException error) {
+        World world = this.getWorld();
+        long now = world == null ? 0L : world.getTotalWorldTime();
+        if (now < this.nextFailureLog) {
+            return;
+        }
+        this.nextFailureLog = now + Config.scanIntervalTicks * 5L;
+        BlockPos pos = this.getPos();
+        String dimension = world == null ? "?" : String.valueOf(world.provider.getDimension());
+        LOGGER.error("Scan failed at {} {} {} in dimension {}", pos.getX(), pos.getY(), pos.getZ(), dimension, error);
+    }
+
+    private void recordScan(long nanos) {
+        this.totalScans++;
+        this.totalScanNanos += nanos;
+        this.lastScanNanos = nanos;
+        if (nanos > this.peakScanNanos) {
+            this.peakScanNanos = nanos;
+        }
+    }
+
+    /**
+     * Spreads index rebuilds of many submitters over time, so a server with one machine per team does not rebuild every
+     * index on the same tick.
+     *
+     * @return how long this submitter may keep its item index
+     */
+    private int indexTtlTicks() {
+        int base = Config.inventoryIndexTicks;
+        int spread = Math.max(1, base / 5);
+        return base + Math.floorMod(this.pos.hashCode(), spread + 1);
     }
 
     private void scanNetwork() {
@@ -157,7 +245,10 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         // instead of one walk over every key on the network. A huge disk therefore does not make the scan slower.
         KeyCounter cachedInventory = storageService.getCachedInventory();
         long now = this.getWorld().getTotalWorldTime();
-        this.inventoryIndex.refresh(cachedInventory, now, Config.inventoryIndexTicks);
+        TargetCache.Required required = TargetCache.required();
+        this.inventoryIndex.refresh(cachedInventory, now, this.indexTtlTicks(), required.items(),
+            required.isEverything()
+        );
         this.cooldowns.entrySet().removeIf(entry -> entry.getValue() <= now);
         this.reserved.clear();
 
@@ -168,6 +259,7 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
             this.taskCursor = 0;
         }
         int budget = Math.min(tasks.size(), Config.tasksPerScan);
+        this.lastScanTasks = budget;
         int completed = 0;
         for (int i = 0; i < budget; i++) {
             ItemTask task = tasks.get(this.taskCursor);
@@ -239,10 +331,8 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         if (plan == null) {
             return false;
         }
-        if (taskConsumes && !this.consume(plan, storage)) {
-            return false;
-        }
-
+        // The task data has to exist before the network is touched, otherwise a failure here would strand the items
+        // this submission just took.
         if (taskData == null) {
             questData.createTaskData(task);
             taskData = questData.getTaskData(task);
@@ -250,29 +340,103 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         if (taskData == null) {
             return false;
         }
-        taskData.addProgress(needed);
-        if (!taskConsumes) {
-            this.cooldowns.put(task.id, now + Config.repeatCooldownTicks);
+
+        Map<AEKey, Long> taken = taskConsumes ? this.consume(plan, storage) : null;
+        if (taskConsumes && taken == null) {
+            return false;
         }
+        // addProgress silently does nothing when the task can no longer start, so the progress is compared and the
+        // items are put back when nothing was written.
+        long before = taskData.progress;
+        try {
+            taskData.addProgress(needed);
+        } catch (RuntimeException error) {
+            this.refund(storage, taken);
+            throw error;
+        }
+        if (taskData.progress <= before) {
+            this.refund(storage, taken);
+            return false;
+        }
+        // Every completion starts a cooldown, not just the detecting one: a repeatable quest that consumes items would
+        // otherwise be finished again on the very next scan and hand its rewards out once per second.
+        this.cooldowns.put(task.id, now + Config.repeatCooldownTicks);
         return true;
     }
 
-    private boolean consume(SubmissionPlan plan, MEStorage storage) {
-        long remaining = plan.needed();
-        for (int i = 0; i < plan.size() && remaining > 0; i++) {
+    /**
+     * Takes the items a plan asks for, or nothing at all.
+     *
+     * <p>
+     * The plan is built from the cached inventory, which can be older than the network: external containers that only
+     * accept items, storage buses with a non NONE filter, other storage providers and plain timing can all make an
+     * extraction come back short. Every key is therefore checked with a simulation first, and anything already taken is
+     * put back when a later key fails, so a submission either moves the whole amount or leaves the network untouched.
+     *
+     * @param plan    what to take
+     * @param storage the network inventory
+     * @return what was taken per key, or {@code null} when nothing was taken
+     */
+    private Map<AEKey, Long> consume(SubmissionPlan plan, MEStorage storage) {
+        for (int i = 0; i < plan.size(); i++) {
             long wanted = plan.take(i);
             if (wanted <= 0) {
                 continue;
             }
-            AEItemKey key = this.candidateKeys.get(i);
-            long extracted = storage.extract(key, wanted, Actionable.MODULATE, this.actionSource);
-            if (extracted <= 0) {
-                continue;
+            long found = storage.extract(this.candidateKeys.get(i), wanted, Actionable.SIMULATE, this.actionSource);
+            if (found < wanted) {
+                return null;
             }
-            remaining -= extracted;
-            this.reserved.merge(key, extracted, Long::sum);
         }
-        return remaining <= 0;
+
+        Map<AEKey, Long> taken = new HashMap<>();
+        long remaining = plan.needed();
+        try {
+            for (int i = 0; i < plan.size() && remaining > 0; i++) {
+                long wanted = plan.take(i);
+                if (wanted <= 0) {
+                    continue;
+                }
+                AEItemKey key = this.candidateKeys.get(i);
+                long extracted = storage.extract(key, wanted, Actionable.MODULATE, this.actionSource);
+                if (extracted <= 0) {
+                    continue;
+                }
+                remaining -= extracted;
+                taken.merge(key, extracted, Long::sum);
+                this.reserved.merge(key, extracted, Long::sum);
+            }
+        } catch (RuntimeException error) {
+            this.refund(storage, taken);
+            throw error;
+        }
+        if (remaining > 0) {
+            this.refund(storage, taken);
+            return null;
+        }
+        return taken;
+    }
+
+    /**
+     * Puts items back into the network and forgets that they were reserved.
+     *
+     * @param storage the network inventory
+     * @param taken   what to put back, may be {@code null}
+     */
+    private void refund(MEStorage storage, Map<AEKey, Long> taken) {
+        if (taken == null) {
+            return;
+        }
+        for (Map.Entry<AEKey, Long> entry : taken.entrySet()) {
+            AEKey key = entry.getKey();
+            long amount = entry.getValue();
+            long returned = storage.insert(key, amount, Actionable.MODULATE, this.actionSource);
+            this.reserved.merge(key, -amount, Long::sum);
+            if (returned < amount) {
+                LOGGER.warn("Put only {} of {} {} back into the network", returned, amount, key);
+            }
+        }
+        taken.clear();
     }
 
     /**
@@ -328,14 +492,48 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     }
 
     private QuestData resolveQuestData() {
-        if (this.ownerId == null) {
+        return questDataOf(this.ownerId);
+    }
+
+    /**
+     * Looks up the quest team data of a player.
+     *
+     * @param playerId the player to look up
+     * @return the team data that player works for, or {@code null} when there is no quest file yet
+     */
+    private static QuestData questDataOf(UUID playerId) {
+        if (playerId == null) {
             return null;
         }
         ServerQuestFile file = ServerQuestFile.INSTANCE;
-        if (file == null) {
-            return null;
+        return file == null ? null : file.getData(playerId);
+    }
+
+    /**
+     * Tells whether a player is allowed to open and operate this submitter.
+     *
+     * <p>
+     * The submitter serves the quest team of whoever placed it, so every member of that team may use it and nobody else
+     * may. Operators keep access so a submitter with a broken binding can still be inspected, and a submitter that has
+     * never been bound stays open to whoever is allowed to touch it, which is how one placed by anything other than a
+     * player gets bound.
+     *
+     * @param player the player trying to use it
+     * @return {@code true} when that player may use it
+     */
+    public boolean mayUse(EntityPlayer player) {
+        World world = this.getWorld();
+        if (world == null || world.isRemote) {
+            return false;
         }
-        return file.getData(this.ownerId);
+        if (this.ownerId == null || this.ownerId.equals(player.getUniqueID())) {
+            return true;
+        }
+        if (player instanceof EntityPlayerMP && ((EntityPlayerMP) player).canUseCommand(2, "ae2sts")) {
+            return true;
+        }
+        QuestData team = questDataOf(player.getUniqueID());
+        return team != null && team == this.resolveQuestData();
     }
 
     /**
@@ -416,6 +614,9 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     @Override
     public void validate() {
         super.validate();
+        if (this.getWorld() != null && !this.getWorld().isRemote) {
+            LOADED.add(this);
+        }
         GridHelper.onFirstTick(this, TileTaskSubmitter::createNode);
     }
 
@@ -429,8 +630,58 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     @Override
     public void invalidate() {
         super.invalidate();
+        LOADED.remove(this);
         GridOwner.release(this.mainNode.getGrid(), this);
         this.mainNode.destroy();
+    }
+
+    /**
+     * Returns how long the last scan took.
+     *
+     * @return the last scan duration in nanoseconds
+     */
+    public long getLastScanNanos() {
+        return this.lastScanNanos;
+    }
+
+    public long getAverageScanNanos() {
+        return this.totalScans == 0 ? 0L : this.totalScanNanos / this.totalScans;
+    }
+
+    public long getPeakScanNanos() {
+        return this.peakScanNanos;
+    }
+
+    public long getTotalScans() {
+        return this.totalScans;
+    }
+
+    public int getLastScanTasks() {
+        return this.lastScanTasks;
+    }
+
+    public int getIndexedKeys() {
+        return this.inventoryIndex.keyCount();
+    }
+
+    public int getIndexRebuilds() {
+        return this.inventoryIndex.rebuilds();
+    }
+
+    public UUID getOwnerId() {
+        return this.ownerId;
+    }
+
+    /**
+     * Clears the scan timings and the index counters, so a fresh measurement can be taken.
+     */
+    public void resetStats() {
+        this.lastScanNanos = 0L;
+        this.totalScanNanos = 0L;
+        this.peakScanNanos = 0L;
+        this.totalScans = 0L;
+        this.lastScanTasks = 0;
+        this.inventoryIndex.resetRebuilds();
     }
 
     @Override
@@ -457,7 +708,11 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
                 this.ownerId = null;
             }
         }
-        this.autoConsume = compound.getBoolean(TAG_AUTO_CONSUME);
+        // Older saves and worlds that were never written by this mod have no switch tag, and the config decides how a
+        // fresh machine starts, so a missing tag must not silently mean "off".
+        this.autoConsume = compound.hasKey(TAG_AUTO_CONSUME)
+            ? compound.getBoolean(TAG_AUTO_CONSUME)
+            : Config.defaultAutoConsume;
         this.status = compound.getByte(TAG_STATUS);
         this.completedLastScan = compound.getInteger(TAG_COMPLETED);
     }
@@ -492,7 +747,9 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     @Override
     public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity pkt) {
         NBTTagCompound compound = pkt.getNbtCompound();
-        this.autoConsume = compound.getBoolean(TAG_AUTO_CONSUME);
+        if (compound.hasKey(TAG_AUTO_CONSUME)) {
+            this.autoConsume = compound.getBoolean(TAG_AUTO_CONSUME);
+        }
         this.status = compound.getByte(TAG_STATUS);
         this.completedLastScan = compound.getInteger(TAG_COMPLETED);
     }

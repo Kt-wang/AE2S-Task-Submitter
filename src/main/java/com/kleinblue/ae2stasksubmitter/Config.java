@@ -13,7 +13,7 @@ public final class Config {
     private static final String CATEGORY = "general";
 
     public static int scanIntervalTicks = 20;
-    public static boolean defaultAutoConsume = true;
+    public static boolean defaultAutoConsume = false;
     public static int repeatCooldownTicks = 600;
     public static int inventoryIndexTicks = 200;
     public static int tasksPerScan = 256;
@@ -26,11 +26,13 @@ public final class Config {
         scanIntervalTicks = config.getInt("scanIntervalTicks", CATEGORY, 20, 5, 1200,
             "Ticks between two ME network scans of a placed task submitter."
         );
-        defaultAutoConsume = config.getBoolean("defaultAutoConsume", CATEGORY, true,
-            "Default state of the auto consume switch for newly placed task submitters."
+        defaultAutoConsume = config.getBoolean("defaultAutoConsume", CATEGORY, false,
+            "Default state of the auto consume switch for newly placed task submitters. Off means a freshly placed " +
+                "submitter only detects items until the switch is turned on, so nothing leaves the network by accident."
         );
         repeatCooldownTicks = config.getInt("repeatCooldownTicks", CATEGORY, 600, 20, 72000,
-            "Cooldown before a repeatable task may be completed again while auto consume is disabled."
+            "Shortest time between two completions of the same task. Repeatable quests would otherwise be finished " +
+                "again on the next scan, which turns a stocked network into a quest reward dispenser."
         );
         inventoryIndexTicks = config.getInt("inventoryIndexTicks", CATEGORY, 200, 20, 7200,
             "How long the item index of a network may be reused before it is rebuilt. Higher values mean fewer disk " +
