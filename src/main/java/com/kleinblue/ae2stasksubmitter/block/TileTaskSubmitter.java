@@ -26,6 +26,7 @@ import com.feed_the_beast.ftbquests.quest.task.TaskData;
 import com.kleinblue.ae2stasksubmitter.Config;
 import com.kleinblue.ae2stasksubmitter.ModBlocks;
 import com.kleinblue.ae2stasksubmitter.quest.QuestTaskCache;
+import com.kleinblue.ae2stasksubmitter.quest.SubmissionPlan;
 
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
@@ -80,7 +81,7 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         this.autoConsume = Config.defaultAutoConsume;
     }
 
-    private static boolean matches(ItemTask task, AEItemKey key) {
+    private static boolean accepts(ItemTask task, AEItemKey key) {
         ItemStack stack = key.getReadOnlyStack();
         return !stack.isEmpty() && task.test(stack);
     }
@@ -148,9 +149,15 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         long now = this.getWorld().getTotalWorldTime();
         this.cooldowns.entrySet().removeIf(entry -> entry.getValue() <= now);
 
+        long[] amounts = new long[itemKeys.size()];
+        boolean[] matches = new boolean[itemKeys.size()];
+        for (int i = 0; i < amounts.length; i++) {
+            amounts[i] = pool.get(itemKeys.get(i));
+        }
+
         int completed = 0;
         for (ItemTask task : tasks) {
-            if (this.trySubmit(task, questData, storage, pool, itemKeys, now)) {
+            if (this.trySubmit(task, questData, storage, pool, itemKeys, amounts, matches, now)) {
                 completed++;
             }
         }
@@ -158,7 +165,7 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     }
 
     private boolean trySubmit(ItemTask task, QuestData questData, MEStorage storage, Map<AEKey, Long> pool,
-        List<AEItemKey> itemKeys, long now
+        List<AEItemKey> itemKeys, long[] amounts, boolean[] matches, long now
     ) {
         if (task.invalid) {
             return false;
@@ -184,22 +191,29 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
             return false;
         }
 
-        long available = 0;
-        for (AEItemKey key : itemKeys) {
-            long amount = pool.get(key);
-            if (amount <= 0 || !matches(task, key)) {
+        long covered = 0L;
+        int used = 0;
+        for (int i = 0; i < itemKeys.size(); i++) {
+            matches[i] = false;
+            if (amounts[i] <= 0 || !accepts(task, itemKeys.get(i))) {
                 continue;
             }
-            available += amount;
-            if (available >= needed) {
+            matches[i] = true;
+            covered += amounts[i];
+            used = i + 1;
+            if (covered >= needed) {
                 break;
             }
         }
-        if (available < needed) {
+        if (covered < needed) {
             return false;
         }
 
-        if (this.autoConsume && !this.consume(task, storage, pool, itemKeys, needed)) {
+        SubmissionPlan plan = SubmissionPlan.plan(needed, amounts, matches, used);
+        if (plan == null) {
+            return false;
+        }
+        if (this.autoConsume && !this.consume(plan, storage, pool, itemKeys, amounts)) {
             return false;
         }
 
@@ -217,25 +231,23 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         return true;
     }
 
-    private boolean consume(ItemTask task, MEStorage storage, Map<AEKey, Long> pool, List<AEItemKey> itemKeys,
-        long needed
+    private boolean consume(SubmissionPlan plan, MEStorage storage, Map<AEKey, Long> pool, List<AEItemKey> itemKeys,
+        long[] amounts
     ) {
-        long remaining = needed;
-        for (AEItemKey key : itemKeys) {
-            if (remaining <= 0) {
-                break;
-            }
-            long amount = pool.get(key);
-            if (amount <= 0 || !matches(task, key)) {
+        long remaining = plan.needed();
+        for (int i = 0; i < plan.size() && remaining > 0; i++) {
+            long wanted = plan.take(i);
+            if (wanted <= 0) {
                 continue;
             }
-            long wanted = Math.min(remaining, amount);
+            AEItemKey key = itemKeys.get(i);
             long extracted = storage.extract(key, wanted, Actionable.MODULATE, this.actionSource);
             if (extracted <= 0) {
                 continue;
             }
             remaining -= extracted;
-            pool.put(key, amount - extracted);
+            pool.put(key, pool.get(key) - extracted);
+            amounts[i] -= extracted;
         }
         return remaining <= 0;
     }
