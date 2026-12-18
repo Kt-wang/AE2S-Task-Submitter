@@ -1,19 +1,32 @@
 {
   "variants": {
-    "facing=north": {
-      "model": "ae2s_task_submitter:task_submitter"
-    },
-    "facing=south": {
-      "model": "ae2s_task_submitter:task_submitter",
-      "y": 180
-    },
-    "facing=west": {
-      "model": "ae2s_task_submitter:task_submitter",
-      "y": 270
-    },
-    "facing=east": {
-      "model": "ae2s_task_submitter:task_submitter",
-      "y": 90
-    }
+    "facing=north,theme=0": {"model": "ae2s_task_submitter:task_submitter_gilded"},
+    "facing=east,theme=0": {"model": "ae2s_task_submitter:task_submitter_gilded", "y": 90},
+    "facing=south,theme=0": {"model": "ae2s_task_submitter:task_submitter_gilded", "y": 180},
+    "facing=west,theme=0": {"model": "ae2s_task_submitter:task_submitter_gilded", "y": 270},
+    "facing=north,theme=1": {"model": "ae2s_task_submitter:task_submitter"},
+    "facing=east,theme=1": {"model": "ae2s_task_submitter:task_submitter", "y": 90},
+    "facing=south,theme=1": {"model": "ae2s_task_submitter:task_submitter", "y": 180},
+    "facing=west,theme=1": {"model": "ae2s_task_submitter:task_submitter", "y": 270},
+    "facing=north,theme=2": {"model": "ae2s_task_submitter:task_submitter_jade"},
+    "facing=east,theme=2": {"model": "ae2s_task_submitter:task_submitter_jade", "y": 90},
+    "facing=south,theme=2": {"model": "ae2s_task_submitter:task_submitter_jade", "y": 180},
+    "facing=west,theme=2": {"model": "ae2s_task_submitter:task_submitter_jade", "y": 270},
+    "facing=north,theme=3": {"model": "ae2s_task_submitter:task_submitter_corona"},
+    "facing=east,theme=3": {"model": "ae2s_task_submitter:task_submitter_corona", "y": 90},
+    "facing=south,theme=3": {"model": "ae2s_task_submitter:task_submitter_corona", "y": 180},
+    "facing=west,theme=3": {"model": "ae2s_task_submitter:task_submitter_corona", "y": 270},
+    "facing=north,theme=4": {"model": "ae2s_task_submitter:task_submitter_frost"},
+    "facing=east,theme=4": {"model": "ae2s_task_submitter:task_submitter_frost", "y": 90},
+    "facing=south,theme=4": {"model": "ae2s_task_submitter:task_submitter_frost", "y": 180},
+    "facing=west,theme=4": {"model": "ae2s_task_submitter:task_submitter_frost", "y": 270},
+    "facing=north,theme=5": {"model": "ae2s_task_submitter:task_submitter_amber"},
+    "facing=east,theme=5": {"model": "ae2s_task_submitter:task_submitter_amber", "y": 90},
+    "facing=south,theme=5": {"model": "ae2s_task_submitter:task_submitter_amber", "y": 180},
+    "facing=west,theme=5": {"model": "ae2s_task_submitter:task_submitter_amber", "y": 270},
+    "facing=north,theme=6": {"model": "ae2s_task_submitter:task_submitter_sakura"},
+    "facing=east,theme=6": {"model": "ae2s_task_submitter:task_submitter_sakura", "y": 90},
+    "facing=south,theme=6": {"model": "ae2s_task_submitter:task_submitter_sakura", "y": 180},
+    "facing=west,theme=6": {"model": "ae2s_task_submitter:task_submitter_sakura", "y": 270}
   }
 }

@@ -27,7 +27,7 @@ public final class SubmissionPlan {
      *
      * @param needed    how many items the task still wants
      * @param available how many items each stack holds
-     * @param matches   whether each stack is accepted by the task
+     * @param matches   whether each stack is accepted by the task, null for already filtered entries
      * @return the plan, or {@code null} when the accepted stacks cannot cover {@code needed}
      */
     public static SubmissionPlan plan(long needed, long[] available, boolean[] matches) {
@@ -39,12 +39,12 @@ public final class SubmissionPlan {
      *
      * @param needed    how many items the task still wants
      * @param available how many items each stack holds
-     * @param matches   whether each stack is accepted by the task
+     * @param matches   whether each stack is accepted by the task, null for already filtered entries
      * @param length    how many leading entries may be consumed
      * @return the plan, or {@code null} when the accepted stacks cannot cover {@code needed}
      */
     public static SubmissionPlan plan(long needed, long[] available, boolean[] matches, int length) {
-        if (length < 0 || length > available.length || length > matches.length) {
+        if (length < 0 || length > available.length || (matches != null && length > matches.length)) {
             throw new IllegalArgumentException("length out of range: " + length);
         }
         if (needed <= 0) {
@@ -54,7 +54,7 @@ public final class SubmissionPlan {
         long[] takes = new long[length];
         long remaining = needed;
         for (int i = 0; i < length && remaining > 0; i++) {
-            if (!matches[i] || available[i] <= 0) {
+            if ((matches != null && !matches[i]) || available[i] <= 0) {
                 continue;
             }
             long take = Math.min(remaining, available[i]);

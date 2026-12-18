@@ -4,10 +4,12 @@
 
 package com.kleinblue.ae2stasksubmitter;
 
+import com.kleinblue.ae2stasksubmitter.block.ScanQueue;
 import com.kleinblue.ae2stasksubmitter.block.TileTaskSubmitter;
 import com.kleinblue.ae2stasksubmitter.command.CommandStats;
 import com.kleinblue.ae2stasksubmitter.common.CommonProxy;
 import com.kleinblue.ae2stasksubmitter.network.PacketHandler;
+import com.kleinblue.ae2stasksubmitter.quest.QuestTaskCache;
 
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.common.Mod;
@@ -16,6 +18,7 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
+import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 
 @Mod(modid = Tags.MOD_ID, name = Tags.MOD_NAME, version = Tags.VERSION,
@@ -51,6 +54,12 @@ public class AE2STaskSubmitter {
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandStats());
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        ScanQueue.clear();
+        QuestTaskCache.clear();
     }
 
 }

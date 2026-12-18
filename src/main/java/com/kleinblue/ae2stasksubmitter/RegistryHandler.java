@@ -4,9 +4,10 @@
 
 package com.kleinblue.ae2stasksubmitter;
 
+import com.kleinblue.ae2stasksubmitter.block.ItemBlockTaskSubmitter;
+
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemBlock;
 import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -19,13 +20,15 @@ public final class RegistryHandler {
     @SubscribeEvent
     public static void registerBlocks(RegistryEvent.Register<Block> event) {
         event.getRegistry().register(ModBlocks.TASK_SUBMITTER);
+        event.getRegistry().register(ModBlocks.ASTRAL_FRAME);
+        event.getRegistry().register(ModBlocks.ASTRAL_FRAME_MIDDLE);
+        event.getRegistry().register(ModBlocks.ASTRAL_FRAME_TOP);
     }
 
     @SubscribeEvent
     public static void registerItems(RegistryEvent.Register<Item> event) {
-        event.getRegistry()
-            .register(new ItemBlock(ModBlocks.TASK_SUBMITTER).setRegistryName(ModBlocks.TASK_SUBMITTER.getRegistryName()
-            ));
+        ItemBlockTaskSubmitter item = new ItemBlockTaskSubmitter(ModBlocks.TASK_SUBMITTER);
+        event.getRegistry().register(item.setRegistryName(ModBlocks.TASK_SUBMITTER.getRegistryName()));
     }
 
 }

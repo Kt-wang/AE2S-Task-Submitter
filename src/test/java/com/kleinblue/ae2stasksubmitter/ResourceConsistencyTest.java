@@ -176,8 +176,8 @@ class ResourceConsistencyTest {
     }
 
     @Test
-    void blockTexturesAreSixteenBySixteen() throws IOException {
-        try (Stream<Path> stream = Files.list(TEXTURES.resolve("blocks"))) {
+    void blockTexturesUseSupportedSquareSizes() throws IOException {
+        try (Stream<Path> stream = Files.walk(TEXTURES.resolve("blocks")).filter(Files::isRegularFile)) {
             for (Path texture : (Iterable<Path>) stream::iterator) {
                 byte[] bytes = Files.readAllBytes(texture);
                 assertThat(bytes.length).as("%s is too small to be a png", texture.getFileName()).isGreaterThan(24);
@@ -187,8 +187,8 @@ class ResourceConsistencyTest {
                     (bytes[19] & 0xFF);
                 int height = ((bytes[20] & 0xFF) << 24) | ((bytes[21] & 0xFF) << 16) | ((bytes[22] & 0xFF) << 8) |
                     (bytes[23] & 0xFF);
-                assertThat(width).as("%s width", texture.getFileName()).isEqualTo(16);
-                assertThat(height).as("%s height", texture.getFileName()).isEqualTo(16);
+                assertThat(width).as("%s width", texture.getFileName()).isIn(16, 32, 64);
+                assertThat(height).as("%s height", texture.getFileName()).isEqualTo(width);
             }
         }
     }
@@ -320,36 +320,16 @@ class ResourceConsistencyTest {
     }
 
     @Test
-    void scanCostDoesNotGrowWithTheDisk() {
-        Path block = JAVA_SOURCES.resolve("com")
-            .resolve("kleinblue")
-            .resolve("ae2stasksubmitter")
-            .resolve("block")
-            .resolve("TileTaskSubmitter.java");
-        String source = read(block);
-        assertThat(source)
-            .as("a scan must not copy every key on the network, or a huge disk makes every tick slower")
-            .doesNotContain("cachedInventory.forEach(");
-        assertThat(source)
-            .as("the submitter must look stacks up through the item index")
-            .contains("inventoryIndex.refresh(");
-        assertThat(source).as("tasks must be spread over several scans").contains("Config.tasksPerScan");
-
-        Path index = JAVA_SOURCES.resolve("com")
-            .resolve("kleinblue")
-            .resolve("ae2stasksubmitter")
-            .resolve("storage")
-            .resolve("InventoryIndex.java");
-        assertThat(index).as("the item index must exist").exists();
-        assertThat(read(index))
-            .as("the index must group keys by item so a lookup costs one map access")
-            .contains("computeIfAbsent(itemKey.getItem()");
-        assertThat(read(index))
-            .as("the index must only keep the item types tasks ask for, or every machine pays for its whole disk")
-            .contains("needed.contains(itemKey.getItem()");
-        assertThat(source)
-            .as("the index restriction must come from the shared quest book, not from one network")
-            .contains("TargetCache.required()");
+    void ordinaryTasksUseNativeGroupsWithoutExpandingFilters() {
+        Path root = JAVA_SOURCES.resolve("com/kleinblue/ae2stasksubmitter");
+        String lookup = read(root.resolve("storage/InventorySearch.java"));
+        assertThat(lookup)
+            .contains("inventory.get(key)", "inventory.forEachFuzzy(")
+            .doesNotContain("inventory.size()", "getTagCompound()", "candidateKeys.contains(");
+        assertThat(read(root.resolve("quest/TargetCache.java"))).doesNotContain("getValidItems(");
+        String tile = read(root.resolve("block/TileTaskSubmitter.java"));
+        assertThat(tile).contains("Config.tasksPerScan", "task.canInsertItem()", "ScanQueue.schedule(this)");
+        assertThat(read(root.resolve("block/ScanQueue.java"))).contains("Config.serverBudgetMicros");
     }
 
     @Test
@@ -388,26 +368,16 @@ class ResourceConsistencyTest {
     }
 
     @Test
-    void extractionIsCheckedAndReversible() {
-        Path block = JAVA_SOURCES.resolve("com")
-            .resolve("kleinblue")
-            .resolve("ae2stasksubmitter")
-            .resolve("block")
-            .resolve("TileTaskSubmitter.java");
-        String source = read(block);
-        assertThat(source)
-            .as("a plan built from the cached inventory must be simulated before anything is taken")
-            .contains("Actionable.SIMULATE");
-        assertThat(source)
-            .as("a short extraction has to put the already taken items back")
-            .contains("private void refund(MEStorage storage, Map<AEKey, Long> taken)")
-            .contains("storage.insert(key, amount, Actionable.MODULATE");
-        assertThat(source)
-            .as("addProgress can refuse silently, so the progress has to be compared")
-            .contains("if (taskData.progress <= before) {");
-        assertThat(source)
-            .as("items must not be taken before the task data exists")
-            .contains("Map<AEKey, Long> taken = taskConsumes ? this.consume(plan, storage) : null;");
+    void storageVerificationPrecedesPaymentAndProgress() {
+        String source = read(JAVA_SOURCES.resolve("com/kleinblue/ae2stasksubmitter/block/TileTaskSubmitter.java"));
+        assertThat(source).containsSubsequence("ConsumePolicy.requiredStock(", "QuestEligibility.canSearch(",
+            "!lookup.ready() || (deferred && !task.canStart(team))", "this.payment.verify(", "this.payment.canExtract(",
+            "team.getTaskData(task)", "data.progress != before", "!task.canStart(team)", "this.payment.take(",
+            "data.addProgress(goal - before)", "receipt.confirmed(goal)", "this.payment.commit()",
+            "this.refund(storage)"
+        );
+        assertThat(source).doesNotContain("team.createTaskData(task)");
+        assertThat(source).contains("this.payment.write(compound)", "this.payment.read(compound)");
     }
 
     @Test

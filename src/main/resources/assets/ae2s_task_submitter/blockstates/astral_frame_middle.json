@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "part=0": { "model": "ae2s_task_submitter:astral_frame" },
+    "part=1": { "model": "ae2s_task_submitter:astral_frame" },
+    "part=2": { "model": "ae2s_task_submitter:astral_frame" },
+    "part=3": { "model": "ae2s_task_submitter:astral_frame" },
+    "part=4": { "model": "ae2s_task_submitter:astral_frame" },
+    "part=5": { "model": "ae2s_task_submitter:astral_frame" },
+    "part=6": { "model": "ae2s_task_submitter:astral_frame" },
+    "part=7": { "model": "ae2s_task_submitter:astral_frame" },
+    "part=8": { "model": "ae2s_task_submitter:astral_frame" }
+  }
+}

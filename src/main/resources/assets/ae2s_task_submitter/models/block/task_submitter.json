@@ -1,83 +1,806 @@
 {
-  "ambientocclusion": true,
+  "ambientocclusion": false,
   "textures": {
     "particle": "ae2s_task_submitter:blocks/task_submitter_side",
-    "down": "ae2s_task_submitter:blocks/task_submitter_top",
-    "up": "ae2s_task_submitter:blocks/task_submitter_top",
-    "north": "ae2s_task_submitter:blocks/task_submitter_front",
-    "south": "ae2s_task_submitter:blocks/task_submitter_side",
-    "west": "ae2s_task_submitter:blocks/task_submitter_side",
-    "east": "ae2s_task_submitter:blocks/task_submitter_side"
+    "panel": "ae2s_task_submitter:blocks/task_submitter_front",
+    "wall": "ae2s_task_submitter:blocks/task_submitter_side",
+    "deck": "ae2s_task_submitter:blocks/task_submitter_top",
+    "gem": "ae2s_task_submitter:blocks/astral_core",
+    "metal": "ae2s_task_submitter:blocks/astral_trim"
   },
   "elements": [
     {
-      "from": [0, 0, 0],
-      "to": [16, 16, 16],
+      "name": "Plinth / basalt keel",
+      "from": [-13.315, 0, 1.385],
+      "to": [29.315, 0.68, 14.615],
       "faces": {
-        "down": {
-          "texture": "#down",
-          "cullface": "down",
-          "uv": [0, 0, 16, 16]
-        },
-        "up": {
-          "texture": "#up",
-          "cullface": "up",
-          "uv": [0, 0, 16, 16]
-        },
-        "north": {
-          "texture": "#north",
-          "cullface": "north",
-          "uv": [0, 0, 16, 16]
-        },
-        "south": {
-          "texture": "#south",
-          "cullface": "south",
-          "uv": [0, 0, 16, 16]
-        },
-        "west": {
-          "texture": "#west",
-          "cullface": "west",
-          "uv": [0, 0, 16, 16]
-        },
-        "east": {
-          "texture": "#east",
-          "cullface": "east",
-          "uv": [0, 0, 16, 16]
-        }
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [0.895, 5.795, 15.105, 10.205]},
+        "down": {"texture": "#wall", "uv": [0.895, 5.795, 15.105, 10.205]}
       }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-11.845, 0, 14.615],
+      "to": [27.845, 0.68, 18.29],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [1.385, 10.205, 14.615, 11.43]},
+        "down": {"texture": "#wall", "uv": [1.385, 4.57, 14.615, 5.795]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-11.845, 0, -2.29],
+      "to": [27.845, 0.68, 1.385],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [1.385, 4.57, 14.615, 5.795]},
+        "down": {"texture": "#wall", "uv": [1.385, 10.205, 14.615, 11.43]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-10.375, 0, 18.29],
+      "to": [26.375, 0.68, 21.23],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [1.875, 11.43, 14.125, 12.41]},
+        "down": {"texture": "#wall", "uv": [1.875, 3.59, 14.125, 4.57]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-10.375, 0, -5.23],
+      "to": [26.375, 0.68, -2.29],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [1.875, 3.59, 14.125, 4.57]},
+        "down": {"texture": "#wall", "uv": [1.875, 11.43, 14.125, 12.41]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-8.17, 0, 21.23],
+      "to": [24.17, 0.68, 24.17],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [2.61, 12.41, 13.39, 13.39]},
+        "down": {"texture": "#wall", "uv": [2.61, 2.61, 13.39, 3.59]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-8.17, 0, -8.17],
+      "to": [24.17, 0.68, -5.23],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [2.61, 2.61, 13.39, 3.59]},
+        "down": {"texture": "#wall", "uv": [2.61, 12.41, 13.39, 13.39]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-5.23, 0, 24.17],
+      "to": [21.23, 0.68, 26.375],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [3.59, 13.39, 12.41, 14.125]},
+        "down": {"texture": "#wall", "uv": [3.59, 1.875, 12.41, 2.61]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-5.23, 0, -10.375],
+      "to": [21.23, 0.68, -8.17],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [3.59, 1.875, 12.41, 2.61]},
+        "down": {"texture": "#wall", "uv": [3.59, 13.39, 12.41, 14.125]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-2.29, 0, 26.375],
+      "to": [18.29, 0.68, 27.845],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [4.57, 14.125, 11.43, 14.615]},
+        "down": {"texture": "#wall", "uv": [4.57, 1.385, 11.43, 1.875]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [-2.29, 0, -11.845],
+      "to": [18.29, 0.68, -10.375],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [4.57, 1.385, 11.43, 1.875]},
+        "down": {"texture": "#wall", "uv": [4.57, 14.125, 11.43, 14.615]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [1.385, 0, 27.845],
+      "to": [14.615, 0.68, 29.315],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [5.795, 14.615, 10.205, 15.105]},
+        "down": {"texture": "#wall", "uv": [5.795, 0.895, 10.205, 1.385]}
+      }
+    },
+    {
+      "name": "Plinth / basalt keel",
+      "from": [1.385, 0, -13.315],
+      "to": [14.615, 0.68, -11.845],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 2]},
+        "up": {"texture": "#wall", "uv": [5.795, 0.895, 10.205, 1.385]},
+        "down": {"texture": "#wall", "uv": [5.795, 14.615, 10.205, 15.105]}
+      }
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-13.1627, 0.68, 1.4322],
+      "to": [29.1628, 1.19, 14.5678],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 4, 16, 6]},
+        "south": {"texture": "#panel", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#panel", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#panel", "uv": [0, 4, 16, 6]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-11.7032, 0.68, 14.5678],
+      "to": [27.7033, 1.19, 18.2165],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [0, 6, 16, 8]},
+        "east": {"texture": "#panel", "uv": [0, 6, 16, 8]},
+        "west": {"texture": "#panel", "uv": [0, 6, 16, 8]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-11.7032, 0.68, -2.2165],
+      "to": [27.7033, 1.19, 1.4322],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 6, 16, 8]},
+        "east": {"texture": "#panel", "uv": [0, 6, 16, 8]},
+        "west": {"texture": "#panel", "uv": [0, 6, 16, 8]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-10.2437, 0.68, 18.2165],
+      "to": [26.2438, 1.19, 21.1355],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "east": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "west": {"texture": "#panel", "uv": [0, 8, 16, 10]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-10.2437, 0.68, -5.1355],
+      "to": [26.2438, 1.19, -2.2165],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "east": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "west": {"texture": "#panel", "uv": [0, 8, 16, 10]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-8.0545, 0.68, 21.1355],
+      "to": [24.0545, 1.19, 24.0545],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "east": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "west": {"texture": "#panel", "uv": [0, 8, 16, 10]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-8.0545, 0.68, -8.0545],
+      "to": [24.0545, 1.19, -5.1355],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "east": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "west": {"texture": "#panel", "uv": [0, 8, 16, 10]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-5.1355, 0.68, 24.0545],
+      "to": [21.1355, 1.19, 26.2438],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "east": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "west": {"texture": "#panel", "uv": [0, 8, 16, 10]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-5.1355, 0.68, -10.2437],
+      "to": [21.1355, 1.19, -8.0545],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "east": {"texture": "#panel", "uv": [0, 8, 16, 10]},
+        "west": {"texture": "#panel", "uv": [0, 8, 16, 10]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-2.2165, 0.68, 26.2438],
+      "to": [18.2165, 1.19, 27.7033],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [0, 6, 16, 8]},
+        "east": {"texture": "#panel", "uv": [0, 6, 16, 8]},
+        "west": {"texture": "#panel", "uv": [0, 6, 16, 8]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [-2.2165, 0.68, -11.7032],
+      "to": [18.2165, 1.19, -10.2437],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 6, 16, 8]},
+        "east": {"texture": "#panel", "uv": [0, 6, 16, 8]},
+        "west": {"texture": "#panel", "uv": [0, 6, 16, 8]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [1.4322, 0.68, 27.7033],
+      "to": [14.5678, 1.19, 29.1628],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#panel", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#panel", "uv": [0, 4, 16, 6]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / plasma conduit",
+      "from": [1.4322, 0.68, -13.1627],
+      "to": [14.5678, 1.19, -11.7032],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#panel", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#panel", "uv": [0, 4, 16, 6]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-13.75, 1.19, 1.25],
+      "to": [29.75, 2.96, 14.75],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "south": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "east": {"texture": "#panel", "uv": [0, 0, 16, 4]},
+        "west": {"texture": "#panel", "uv": [0, 0, 16, 4]},
+        "up": {"texture": "#gem", "uv": [0.75, 5.75, 15.25, 10.25]},
+        "down": {"texture": "#wall", "uv": [0.75, 5.75, 15.25, 10.25]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-12.25, 1.19, 14.75],
+      "to": [28.25, 2.96, 18.5],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "east": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "west": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "up": {"texture": "#gem", "uv": [1.25, 10.25, 14.75, 11.5]},
+        "down": {"texture": "#wall", "uv": [1.25, 4.5, 14.75, 5.75]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-12.25, 1.19, -2.5],
+      "to": [28.25, 2.96, 1.25],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "east": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "west": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "up": {"texture": "#gem", "uv": [1.25, 4.5, 14.75, 5.75]},
+        "down": {"texture": "#wall", "uv": [1.25, 10.25, 14.75, 11.5]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-10.75, 1.19, 18.5],
+      "to": [26.75, 2.96, 21.5],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [8, 10, 12, 14]},
+        "east": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "west": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "up": {"texture": "#gem", "uv": [1.75, 11.5, 14.25, 12.5]},
+        "down": {"texture": "#wall", "uv": [1.75, 3.5, 14.25, 4.5]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-10.75, 1.19, -5.5],
+      "to": [26.75, 2.96, -2.5],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [8, 10, 12, 14]},
+        "east": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "west": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "up": {"texture": "#gem", "uv": [1.75, 3.5, 14.25, 4.5]},
+        "down": {"texture": "#wall", "uv": [1.75, 11.5, 14.25, 12.5]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-8.5, 1.19, 21.5],
+      "to": [24.5, 2.96, 24.5],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [12, 10, 16, 14]},
+        "east": {"texture": "#panel", "uv": [12, 10, 16, 14]},
+        "west": {"texture": "#panel", "uv": [12, 10, 16, 14]},
+        "up": {"texture": "#gem", "uv": [2.5, 12.5, 13.5, 13.5]},
+        "down": {"texture": "#wall", "uv": [2.5, 2.5, 13.5, 3.5]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-8.5, 1.19, -8.5],
+      "to": [24.5, 2.96, -5.5],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [12, 10, 16, 14]},
+        "east": {"texture": "#panel", "uv": [12, 10, 16, 14]},
+        "west": {"texture": "#panel", "uv": [12, 10, 16, 14]},
+        "up": {"texture": "#gem", "uv": [2.5, 2.5, 13.5, 3.5]},
+        "down": {"texture": "#wall", "uv": [2.5, 12.5, 13.5, 13.5]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-5.5, 1.19, 24.5],
+      "to": [21.5, 2.96, 26.75],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "east": {"texture": "#panel", "uv": [8, 10, 12, 14]},
+        "west": {"texture": "#panel", "uv": [8, 10, 12, 14]},
+        "up": {"texture": "#gem", "uv": [3.5, 13.5, 12.5, 14.25]},
+        "down": {"texture": "#wall", "uv": [3.5, 1.75, 12.5, 2.5]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-5.5, 1.19, -10.75],
+      "to": [21.5, 2.96, -8.5],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "east": {"texture": "#panel", "uv": [8, 10, 12, 14]},
+        "west": {"texture": "#panel", "uv": [8, 10, 12, 14]},
+        "up": {"texture": "#gem", "uv": [3.5, 1.75, 12.5, 2.5]},
+        "down": {"texture": "#wall", "uv": [3.5, 13.5, 12.5, 14.25]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-2.5, 1.19, 26.75],
+      "to": [18.5, 2.96, 28.25],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "east": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "west": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "up": {"texture": "#gem", "uv": [4.5, 14.25, 11.5, 14.75]},
+        "down": {"texture": "#wall", "uv": [4.5, 1.25, 11.5, 1.75]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [-2.5, 1.19, -12.25],
+      "to": [18.5, 2.96, -10.75],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "east": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "west": {"texture": "#panel", "uv": [4, 10, 8, 14]},
+        "up": {"texture": "#gem", "uv": [4.5, 1.25, 11.5, 1.75]},
+        "down": {"texture": "#wall", "uv": [4.5, 14.25, 11.5, 14.75]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [1.25, 1.19, 28.25],
+      "to": [14.75, 2.96, 29.75],
+      "faces": {
+        "south": {"texture": "#panel", "uv": [0, 0, 16, 4]},
+        "east": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "west": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "up": {"texture": "#gem", "uv": [5.75, 14.75, 10.25, 15.25]},
+        "down": {"texture": "#wall", "uv": [5.75, 0.75, 10.25, 1.25]}
+      }
+    },
+    {
+      "name": "Plinth / silver mantle",
+      "from": [1.25, 1.19, -13.75],
+      "to": [14.75, 2.96, -12.25],
+      "faces": {
+        "north": {"texture": "#panel", "uv": [0, 0, 16, 4]},
+        "east": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "west": {"texture": "#panel", "uv": [0, 10, 4, 14]},
+        "up": {"texture": "#gem", "uv": [5.75, 0.75, 10.25, 1.25]},
+        "down": {"texture": "#wall", "uv": [5.75, 14.75, 10.25, 15.25]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [-4.25, 2.96, -3.5],
+      "to": [0.25, 3.2, -0.5],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "south": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [4, 8.6667, 8, 11.3333]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [-3.5, 2.96, -0.5],
+      "to": [-0.5, 3.2, 0.25],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [4.6667, 11.3333, 7.3333, 12]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [-3.5, 2.96, -4.25],
+      "to": [-0.5, 3.2, -3.5],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [4.6667, 8, 7.3333, 8.6667]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [-4.25, 2.96, 16.5],
+      "to": [0.25, 3.2, 19.5],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "south": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [0, 8.6667, 4, 11.3333]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [-3.5, 2.96, 19.5],
+      "to": [-0.5, 3.2, 20.25],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [0.6667, 11.3333, 3.3333, 12]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [-3.5, 2.96, 15.75],
+      "to": [-0.5, 3.2, 16.5],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [0.6667, 8, 3.3333, 8.6667]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [15.75, 2.96, -3.5],
+      "to": [20.25, 3.2, -0.5],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "south": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [0, 8.6667, 4, 11.3333]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [16.5, 2.96, -0.5],
+      "to": [19.5, 3.2, 0.25],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [0.6667, 11.3333, 3.3333, 12]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [16.5, 2.96, -4.25],
+      "to": [19.5, 3.2, -3.5],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [0.6667, 8, 3.3333, 8.6667]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [15.75, 2.96, 16.5],
+      "to": [20.25, 3.2, 19.5],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "south": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [4, 8.6667, 8, 11.3333]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [16.5, 2.96, 19.5],
+      "to": [19.5, 3.2, 20.25],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [4.6667, 11.3333, 7.3333, 12]}
+      }
+    },
+    {
+      "name": "Plate / magnetic dock",
+      "from": [16.5, 2.96, 15.75],
+      "to": [19.5, 3.2, 16.5],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "east": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "west": {"texture": "#metal", "uv": [0, 4, 16, 6]},
+        "up": {"texture": "#metal", "uv": [4.6667, 8, 7.3333, 8.6667]}
+      }
+    },
+    {
+      "name": "Emitter / collimator",
+      "from": [0.62, 2.96, 4.8],
+      "to": [15.38, 3.48, 11.2],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "south": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "east": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "west": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "up": {"texture": "#deck", "uv": [0, 4.5312, 16, 11.4688]}
+      }
+    },
+    {
+      "name": "Emitter / collimator",
+      "from": [1.44, 2.96, 11.2],
+      "to": [14.56, 3.48, 13.4],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "east": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "west": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "up": {"texture": "#deck", "uv": [0.8889, 11.4688, 15.1111, 13.8537]}
+      }
+    },
+    {
+      "name": "Emitter / collimator",
+      "from": [1.44, 2.96, 2.6],
+      "to": [14.56, 3.48, 4.8],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "east": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "west": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "up": {"texture": "#deck", "uv": [0.8889, 2.1463, 15.1111, 4.5312]}
+      }
+    },
+    {
+      "name": "Emitter / collimator",
+      "from": [2.6, 2.96, 13.4],
+      "to": [13.4, 3.48, 14.56],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "east": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "west": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "up": {"texture": "#deck", "uv": [2.1463, 13.8537, 13.8537, 15.1111]}
+      }
+    },
+    {
+      "name": "Emitter / collimator",
+      "from": [2.6, 2.96, 1.44],
+      "to": [13.4, 3.48, 2.6],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "east": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "west": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "up": {"texture": "#deck", "uv": [2.1463, 0.8889, 13.8537, 2.1463]}
+      }
+    },
+    {
+      "name": "Emitter / collimator",
+      "from": [4.8, 2.96, 14.56],
+      "to": [11.2, 3.48, 15.38],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "east": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "west": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "up": {"texture": "#deck", "uv": [4.5312, 15.1111, 11.4688, 16]}
+      }
+    },
+    {
+      "name": "Emitter / collimator",
+      "from": [4.8, 2.96, 0.62],
+      "to": [11.2, 3.48, 1.44],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "east": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "west": {"texture": "#metal", "uv": [0, 12, 16, 14]},
+        "up": {"texture": "#deck", "uv": [4.5312, 0, 11.4688, 0.8889]}
+      }
+    },
+    {
+      "name": "Emitter / optic",
+      "from": [1.75, 3.48, 5.18],
+      "to": [14.25, 4, 10.82],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "south": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "up": {"texture": "#deck", "uv": [0, 4.3904, 16, 11.6096]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Emitter / optic",
+      "from": [2.58, 3.48, 10.82],
+      "to": [13.42, 4, 12.64],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "up": {"texture": "#deck", "uv": [1.0624, 11.6096, 14.9376, 13.9392]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Emitter / optic",
+      "from": [2.58, 3.48, 3.36],
+      "to": [13.42, 4, 5.18],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "up": {"texture": "#deck", "uv": [1.0624, 2.0608, 14.9376, 4.3904]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Emitter / optic",
+      "from": [3.36, 3.48, 12.64],
+      "to": [12.64, 4, 13.42],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "up": {"texture": "#deck", "uv": [2.0608, 13.9392, 13.9392, 14.9376]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Emitter / optic",
+      "from": [3.36, 3.48, 2.58],
+      "to": [12.64, 4, 3.36],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "up": {"texture": "#deck", "uv": [2.0608, 1.0624, 13.9392, 2.0608]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Emitter / optic",
+      "from": [5.18, 3.48, 13.42],
+      "to": [10.82, 4, 14.25],
+      "faces": {
+        "south": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "up": {"texture": "#deck", "uv": [4.3904, 14.9376, 11.6096, 16]}
+      },
+      "shade": false
+    },
+    {
+      "name": "Emitter / optic",
+      "from": [5.18, 3.48, 1.75],
+      "to": [10.82, 4, 2.58],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 14, 16, 16]},
+        "up": {"texture": "#deck", "uv": [4.3904, 0, 11.6096, 1.0624]}
+      },
+      "shade": false
     }
   ],
   "display": {
     "thirdperson_righthand": {
       "rotation": [75, 45, 0],
-      "translation": [0, 2.5, 0],
-      "scale": [0.375, 0.375, 0.375]
+      "translation": [0, 2, 0],
+      "scale": [0.205, 0.205, 0.205]
     },
     "thirdperson_lefthand": {
       "rotation": [75, 45, 0],
-      "translation": [0, 2.5, 0],
-      "scale": [0.375, 0.375, 0.375]
+      "translation": [0, 2, 0],
+      "scale": [0.205, 0.205, 0.205]
     },
     "firstperson_righthand": {
-      "rotation": [0, 45, 0],
-      "translation": [0, 0, 0],
-      "scale": [0.4, 0.4, 0.4]
+      "rotation": [0, 35, 0],
+      "translation": [0, -1.3, 0],
+      "scale": [0.21, 0.21, 0.21]
     },
     "firstperson_lefthand": {
-      "rotation": [0, 225, 0],
-      "translation": [0, 0, 0],
-      "scale": [0.4, 0.4, 0.4]
+      "rotation": [0, 220, 0],
+      "translation": [0, -1.3, 0],
+      "scale": [0.21, 0.21, 0.21]
     },
     "ground": {
-      "translation": [0, 3, 0],
-      "scale": [0.25, 0.25, 0.25]
+      "translation": [0, 2, 0],
+      "scale": [0.155, 0.155, 0.155]
     },
     "gui": {
-      "rotation": [30, 225, 0],
-      "scale": [0.625, 0.625, 0.625]
+      "rotation": [29, 204, 0],
+      "translation": [0, 1.3, 0],
+      "scale": [0.274, 0.274, 0.274]
     },
     "fixed": {
-      "scale": [0.5, 0.5, 0.5]
+      "rotation": [0, 0, 0],
+      "translation": [0, 1.3, 0],
+      "scale": [0.31, 0.31, 0.31]
     }
   }
 }

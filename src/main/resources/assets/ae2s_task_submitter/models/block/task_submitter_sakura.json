@@ -1,0 +1,11 @@
+{
+  "parent": "ae2s_task_submitter:block/task_submitter",
+  "textures": {
+    "particle": "ae2s_task_submitter:blocks/sakura/task_submitter_side",
+    "panel": "ae2s_task_submitter:blocks/sakura/task_submitter_front",
+    "wall": "ae2s_task_submitter:blocks/sakura/task_submitter_side",
+    "deck": "ae2s_task_submitter:blocks/sakura/task_submitter_top",
+    "gem": "ae2s_task_submitter:blocks/sakura/astral_core",
+    "metal": "ae2s_task_submitter:blocks/sakura/astral_trim"
+  }
+}

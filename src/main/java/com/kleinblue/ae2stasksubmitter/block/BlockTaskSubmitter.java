@@ -13,6 +13,8 @@ import net.minecraft.block.BlockContainer;
 import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.properties.PropertyDirection;
+import net.minecraft.block.properties.PropertyInteger;
+import net.minecraft.block.state.BlockFaceShape;
 import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EntityLivingBase;
@@ -25,9 +27,15 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.Mirror;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Rotation;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.world.ChunkCache;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
 
 /**
  * The task submitter block: an ME network device that finishes FTB Quests item tasks on its own.
@@ -35,6 +43,12 @@ import net.minecraft.world.World;
 public class BlockTaskSubmitter extends BlockContainer {
 
     public static final PropertyDirection FACING = BlockHorizontal.FACING;
+    // Derived for the baked plinth only. Saved metadata still consists of the original two facing bits.
+    private static final PropertyInteger THEME = PropertyInteger.create("theme", 0, 6);
+    private static final AxisAlignedBB BASE = new AxisAlignedBB(0, 0, 0, 1, 4 / 16D, 1);
+    private static final AxisAlignedBB LOWER_PLANET = new AxisAlignedBB(1 / 16D, 13.7 / 16D, 1 / 16D, 15 / 16D, 1,
+        15 / 16D
+    );
 
     public BlockTaskSubmitter() {
         super(Material.IRON);
@@ -43,7 +57,52 @@ public class BlockTaskSubmitter extends BlockContainer {
         this.setHardness(3.0F);
         this.setResistance(8.0F);
         this.setCreativeTab(ModCreativeTabs.MAIN);
-        this.setDefaultState(this.blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
+        this.useNeighborBrightness = true;
+        this.setDefaultState(this.blockState
+                .getBaseState()
+                .withProperty(FACING, EnumFacing.NORTH)
+                .withProperty(THEME, OrbitTheme.NEBULA.id())
+        );
+    }
+
+    static RayTraceResult nearestHit(Vec3d start, RayTraceResult base, RayTraceResult projection) {
+        if (projection == null) {
+            return base;
+        }
+        return base == null || start.squareDistanceTo(projection.hitVec) < start.squareDistanceTo(base.hitVec)
+            ? projection
+            : base;
+    }
+
+    @Override
+    public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
+        return BASE;
+    }
+
+    @Override
+    public RayTraceResult collisionRayTrace(IBlockState state, World world, BlockPos pos, Vec3d start, Vec3d end) {
+        // The lower hemisphere is interactive, but neither it nor the air beneath it obstructs entities.
+        return nearestHit(start, this.rayTrace(pos, start, end, BASE), this.rayTrace(pos, start, end, LOWER_PLANET));
+    }
+
+    @Override
+    public boolean isFullCube(IBlockState state) {
+        return false;
+    }
+
+    @Override
+    public boolean isOpaqueCube(IBlockState state) {
+        return false;
+    }
+
+    @Override
+    public boolean isSideSolid(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
+        return side == EnumFacing.DOWN;
+    }
+
+    @Override
+    public BlockFaceShape getBlockFaceShape(IBlockAccess world, IBlockState state, BlockPos pos, EnumFacing face) {
+        return face == EnumFacing.DOWN ? BlockFaceShape.SOLID : BlockFaceShape.UNDEFINED;
     }
 
     @Override
@@ -108,6 +167,32 @@ public class BlockTaskSubmitter extends BlockContainer {
     }
 
     @Override
+    public boolean removedByPlayer(IBlockState state, World world, BlockPos pos, EntityPlayer player,
+        boolean willHarvest
+    ) {
+        if (!world.isRemote && world.getTileEntity(pos) instanceof TileTaskSubmitter tile && tile.hasPendingReturns()) {
+            player.sendStatusMessage(new TextComponentTranslation("gui.ae2s_task_submitter.status.refund"), true);
+            return false;
+        }
+        return super.removedByPlayer(state, world, pos, player, willHarvest);
+    }
+
+    @Override
+    public void breakBlock(World world, BlockPos pos, IBlockState state) {
+        try {
+            AstralAssembly.collapse(world, pos);
+        } finally {
+            super.breakBlock(world, pos, state);
+        }
+    }
+
+    @Override
+    public boolean rotateBlock(World world, BlockPos pos, EnumFacing axis) {
+        // Keep the facing fixed for the lifetime of the assembled machine.
+        return false;
+    }
+
+    @Override
     public IBlockState withRotation(IBlockState state, Rotation rotation) {
         return state.withProperty(FACING, rotation.rotate(state.getValue(FACING)));
     }
@@ -128,8 +213,19 @@ public class BlockTaskSubmitter extends BlockContainer {
     }
 
     @Override
+    public IBlockState getActualState(IBlockState state, IBlockAccess world, BlockPos pos) {
+        // A chunk rebuild may run on a worker. Never instantiate a missing tile there.
+        TileEntity tile = world instanceof ChunkCache cache
+            ? cache.getTileEntity(pos, Chunk.EnumCreateEntityType.CHECK)
+            : world.getTileEntity(pos);
+        return tile instanceof TileTaskSubmitter submitter
+            ? state.withProperty(THEME, submitter.getDisplayedOrbitTheme().id())
+            : state;
+    }
+
+    @Override
     protected BlockStateContainer createBlockState() {
-        return new BlockStateContainer(this, FACING);
+        return new BlockStateContainer(this, FACING, THEME);
     }
 
 }

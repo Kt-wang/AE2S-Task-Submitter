@@ -15,7 +15,9 @@ public final class Config {
     public static int scanIntervalTicks = 20;
     public static boolean defaultAutoConsume = false;
     public static int repeatCooldownTicks = 600;
-    public static int inventoryIndexTicks = 200;
+    public static int scanBudgetMicros = 1000;
+    public static int serverBudgetMicros = 3000;
+    public static int candidatesPerSlice = 512;
     public static int tasksPerScan = 256;
 
     private Config() { }
@@ -34,9 +36,14 @@ public final class Config {
             "Shortest time between two completions of the same task. Repeatable quests would otherwise be finished " +
                 "again on the next scan, which turns a stocked network into a quest reward dispenser."
         );
-        inventoryIndexTicks = config.getInt("inventoryIndexTicks", CATEGORY, 200, 20, 7200,
-            "How long the item index of a network may be reused before it is rebuilt. Higher values mean fewer disk " +
-                "walks, but damage and NBT variants that appeared in the meantime are only noticed after this delay."
+        scanBudgetMicros = config.getInt("scanBudgetMicros", CATEGORY, 1000, 100, 50000,
+            "Soft time budget in microseconds per submitter slice. A storage operation cannot be interrupted."
+        );
+        serverBudgetMicros = config.getInt("serverBudgetMicros", CATEGORY, 3000, 100, 50000,
+            "Shared soft budget per server tick in microseconds. Remaining machines wait in FIFO order."
+        );
+        candidatesPerSlice = config.getInt("candidatesPerSlice", CATEGORY, 512, 16, 100000,
+            "Maximum candidate checks before a large lookup yields to the next server tick."
         );
         tasksPerScan = config.getInt("tasksPerScan", CATEGORY, 256, 1, 100000,
             "How many quest item tasks one scan may look at. The list is walked round robin, so a huge quest book is " +

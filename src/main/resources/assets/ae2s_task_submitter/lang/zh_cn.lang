@@ -1,4 +1,7 @@
 tile.ae2s_task_submitter.task_submitter.name=任务提交器
+tile.ae2s_task_submitter.astral_frame.name=星图投影台
+tile.ae2s_task_submitter.astral_frame_middle.name=行星投影
+tile.ae2s_task_submitter.astral_frame_top.name=行星投影
 itemGroup.ae2s_task_submitter=AE2S 任务提交器
 
 gui.ae2s_task_submitter.title=任务提交器
@@ -7,12 +10,27 @@ gui.ae2s_task_submitter.status.no_channel=已接入，等待频道或电力
 gui.ae2s_task_submitter.status.no_team=放置者没有所属任务队伍
 gui.ae2s_task_submitter.status.no_grid=未连接到 ME 网络
 gui.ae2s_task_submitter.status.duplicate=同一网络只能有一台提交器
+gui.ae2s_task_submitter.status.refund=待退还物品，请检查 ME 存储空间
 gui.ae2s_task_submitter.status.error=巡检出错，已写入服务端日志
 gui.ae2s_task_submitter.not_owner=这台提交器属于别的任务队伍
+gui.ae2s_task_submitter.break_base=请挖掘下层正中央的底座来拆除任务提交器
+gui.ae2s_task_submitter.placement=占用 3 × 3 × 3，从底层正中央放置和拆除
+gui.ae2s_task_submitter.wiring=请将 ME 线缆接在投影台正中心的下方
+gui.ae2s_task_submitter.placement_failed=放置失败，请检查 3 × 3 × 3 范围内的空位、实体和建造权限
 gui.ae2s_task_submitter.consume.on=自动消耗：开
 gui.ae2s_task_submitter.consume.off=自动消耗：关
 gui.ae2s_task_submitter.hint.consume=按任务要求抽走所需物品。
-gui.ae2s_task_submitter.hint.detect=只检测不抽取；需要消耗物品的任务会被跳过。
+gui.ae2s_task_submitter.hint.detect=仅检测库存，跳过需要消耗物品的任务。
 gui.ae2s_task_submitter.completed=上次巡检完成任务数：%s
+gui.ae2s_task_submitter.theme.selected=投影配色  %s
+gui.ae2s_task_submitter.theme.cycling=自动轮换  %s
+gui.ae2s_task_submitter.theme.gilded=星海鎏金
+gui.ae2s_task_submitter.theme.nebula=紫晶星云
+gui.ae2s_task_submitter.theme.jade=极光翡翠
+gui.ae2s_task_submitter.theme.corona=绯红日冕
+gui.ae2s_task_submitter.theme.frost=霜月银辉
+gui.ae2s_task_submitter.theme.amber=黑曜熔金
+gui.ae2s_task_submitter.theme.sakura=星樱流霞
+gui.ae2s_task_submitter.theme.auto=自动轮换七套配色，每 12 秒切换一次
 
-jei.ae2s_task_submitter.desc=贴在 ME 网络上即可工作。每秒读取一次网络存储，找出网络能够全额支付的 FTB 任务（物品类），满足后自动为放置者所在的任务队伍完成任务。是否需要消耗物品以任务自身的设置为准：需要消耗的任务只有在「自动消耗」开启时才会抽走网络中的物品并完成，关闭时一律跳过；不需要消耗的任务只检测库存，从不抽取任何物品。同一 ME 网络上只会有一台提交器工作，其余的会自动停用。
+jei.ae2s_task_submitter.desc=在底层正中央放置，预留 3 × 3 × 3 空间。将 ME 线缆接到中央底座正下方。点击界面底部的色块切换本机配色，点 A 每 12 秒自动轮换。琥珀色星环表示缺少频道，红色脉冲表示有物品待退回。任务成功时会出现金色光波。提交器为放置者所在队伍自动提交库存足够的 FTB 物品任务。开启「自动消耗」后才会执行需要消耗物品的任务。同一 ME 网络仅一台提交器工作。

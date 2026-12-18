@@ -7,6 +7,7 @@ package com.kleinblue.ae2stasksubmitter.client;
 import com.kleinblue.ae2stasksubmitter.AE2STaskSubmitter;
 import com.kleinblue.ae2stasksubmitter.ModBlocks;
 import com.kleinblue.ae2stasksubmitter.Tags;
+import com.kleinblue.ae2stasksubmitter.block.TileTaskSubmitter;
 import com.kleinblue.ae2stasksubmitter.common.CommonProxy;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -17,6 +18,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.ModelRegistryEvent;
 import net.minecraftforge.client.model.ModelLoader;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
@@ -34,6 +36,7 @@ public class ClientProxy extends CommonProxy {
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
         MinecraftForge.EVENT_BUS.register(this);
+        ClientRegistry.bindTileEntitySpecialRenderer(TileTaskSubmitter.class, new OrbitRenderer());
     }
 
     @Override

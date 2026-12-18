@@ -4,6 +4,8 @@
 
 package com.kleinblue.ae2stasksubmitter.command;
 
+import com.kleinblue.ae2stasksubmitter.Config;
+import com.kleinblue.ae2stasksubmitter.block.ScanQueue;
 import com.kleinblue.ae2stasksubmitter.block.TileTaskSubmitter;
 
 import net.minecraft.command.CommandBase;
@@ -27,9 +29,7 @@ import java.util.UUID;
  * it runs instead of guessed at.
  *
  * <p>
- * Timings come from the server thread and cover one full scan: the index check, the task loop and any submission made
- * during it. They are per session and are not saved, and they say nothing about digging out items, which happens inside
- * AE2 when a task is completed.
+ * Times include the complete server-thread slice, including synchronous AE2 simulations and extractions.
  */
 public class CommandStats extends CommandBase {
 
@@ -40,11 +40,11 @@ public class CommandStats extends CommandBase {
         int dimension = world == null ? 0 : world.provider.getDimension();
         BlockPos pos = machine.getPos();
         return String.format(Locale.ROOT,
-            "[%d] dim %d @ %d,%d,%d %s | last %.3f ms | avg %.3f ms | peak %.3f ms | tasks %d | keys %d | " +
-                "rebuilds %d | scans %d | owner %s",
+            "[%d] dim %d @ %d,%d,%d %s | last %.3f ms | avg %.3f ms | peak %.3f ms | tasks %d | candidates %d | " +
+                "yields %d | scans %d | owner %s",
             index, dimension, pos.getX(), pos.getY(), pos.getZ(), statusName(machine.getStatus()),
             machine.getLastScanNanos() / 1e6, machine.getAverageScanNanos() / 1e6, machine.getPeakScanNanos() / 1e6,
-            machine.getLastScanTasks(), machine.getIndexedKeys(), machine.getIndexRebuilds(), machine.getTotalScans(),
+            machine.getLastScanTasks(), machine.getLastCandidates(), machine.getYields(), machine.getTotalScans(),
             ownerName(server, machine.getOwnerId())
         );
     }
@@ -62,6 +62,9 @@ public class CommandStats extends CommandBase {
             }
             case TileTaskSubmitter.STATUS_DUPLICATE -> {
                 return "duplicate";
+            }
+            case TileTaskSubmitter.STATUS_REFUND -> {
+                return "returning-items";
             }
             case TileTaskSubmitter.STATUS_ERROR -> {
                 return "error";
@@ -104,13 +107,15 @@ public class CommandStats extends CommandBase {
         String mode = args.length == 0 ? "stats" : args[0].toLowerCase(Locale.ROOT);
 
         if ("reset".equals(mode)) {
+            ScanQueue.resetStats();
             for (TileTaskSubmitter machine : machines) {
                 machine.resetStats();
             }
             this.reply(sender, TextFormatting.GREEN, "Cleared the stats of " + machines.size() + " submitter(s).");
             return;
         }
-        boolean everything = "all".equals(mode);
+        boolean everything = "all".equals(mode) ||
+            ("stats".equals(mode) && args.length > 1 && "all".equalsIgnoreCase(args[1]));
         if (!everything && !"stats".equals(mode)) {
             throw new CommandException(this.getUsage(sender));
         }
@@ -121,23 +126,30 @@ public class CommandStats extends CommandBase {
 
         long worst = 0L;
         long sumAverage = 0L;
-        long indexed = 0L;
+        long candidates = 0L;
         int working = 0;
         for (TileTaskSubmitter machine : machines) {
             worst = Math.max(worst, machine.getPeakScanNanos());
             sumAverage += machine.getAverageScanNanos();
-            indexed += machine.getIndexedKeys();
+            candidates += machine.getLastCandidates();
             if (machine.getStatus() == TileTaskSubmitter.STATUS_ACTIVE) {
                 working++;
             }
         }
         this.reply(sender, TextFormatting.DARK_AQUA,
             String.format(Locale.ROOT,
-                "%d submitter(s) loaded, %d working | scan avg %.3f ms, worst %.3f ms | index %d keys", machines.size(),
-                working, sumAverage / 1e6 / machines.size(), worst / 1e6, indexed
+                "%d submitter(s) loaded, %d working | scan avg %.3f ms, worst %.3f ms | last %d candidates",
+                machines.size(), working, sumAverage / 1e6 / machines.size(), worst / 1e6, candidates
             )
         );
 
+        this.reply(sender, TextFormatting.DARK_AQUA,
+            String.format(Locale.ROOT,
+                "All dimensions | tick peak %.3f ms | budget %.3f ms | over budget %d ticks | queued %d | peak backlog %d",
+                ScanQueue.peakTickNanos() / 1e6, Config.serverBudgetMicros / 1000.0, ScanQueue.overBudgetTicks(),
+                ScanQueue.waiting(), ScanQueue.peakBacklog()
+            )
+        );
         List<TileTaskSubmitter> sorted = new ArrayList<>(machines);
         sorted.sort(Comparator.comparingLong((TileTaskSubmitter machine) -> machine.getPeakScanNanos()).reversed());
         int limit = everything ? sorted.size() : Math.min(LIST_LIMIT, sorted.size());

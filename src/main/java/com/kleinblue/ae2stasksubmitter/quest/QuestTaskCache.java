@@ -21,20 +21,37 @@ public final class QuestTaskCache {
     private static List<ItemTask> tasks = Collections.emptyList();
     private static ServerQuestFile cachedFile;
     private static long cachedAt;
+    private static boolean hasExclusions = true;
 
     private QuestTaskCache() { }
+
+    public static void clear() {
+        tasks = Collections.emptyList();
+        cachedFile = null;
+        hasExclusions = true;
+        TargetCache.clear();
+        TaskMatchCache.clear();
+    }
+
+    static boolean hasExclusions() {
+        return hasExclusions;
+    }
 
     public static List<ItemTask> get() {
         ServerQuestFile file = ServerQuestFile.INSTANCE;
         if (file == null || file.isLoading()) {
+            clear();
             return tasks;
         }
 
         long now = System.currentTimeMillis();
         if (file != cachedFile || now - cachedAt >= REFRESH_INTERVAL_MS) {
+            tasks = file.collect(ItemTask.class);
+            hasExclusions = QuestEligibility.hasExclusions(file);
+            TargetCache.clear();
+            TaskMatchCache.clear();
             cachedFile = file;
             cachedAt = now;
-            tasks = file.collect(ItemTask.class);
         }
         return tasks;
     }

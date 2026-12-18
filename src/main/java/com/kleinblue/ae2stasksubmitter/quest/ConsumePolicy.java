@@ -5,16 +5,7 @@
 package com.kleinblue.ae2stasksubmitter.quest;
 
 /**
- * Decides whether a single FTB Quests item task may be handled at all.
- *
- * <p>
- * FTB marks every item task with its own consume flag, so the machine must not treat all of them the same way: a task
- * that never eats items is pure detection and can always be finished, while a task that does eat items can only be
- * finished honestly when the machine is allowed to take those items out of the network. Completing the latter with the
- * switch off would hand out free progress, which is exactly the behaviour this class prevents.
- *
- * <p>
- * The class is free of Minecraft, AE2 and FTB types so the rule can be unit tested without a running game.
+ * Decides whether an item task can be submitted and how much inventory it requires.
  */
 public final class ConsumePolicy {
 
@@ -29,6 +20,30 @@ public final class ConsumePolicy {
      */
     public static boolean maySubmit(boolean taskConsumesItems, boolean autoConsume) {
         return !taskConsumesItems || autoConsume;
+    }
+
+    /**
+     * Detection progress is the largest amount seen at once. Only consuming tasks have already paid for prior progress.
+     * Reject invalid or finished progress before subtracting so even Long.MAX_VALUE goals are safe.
+     *
+     * @param consumes whether the task takes items
+     * @param goal full task requirement
+     * @param before progress recorded by FTB
+     */
+    public static long requiredStock(boolean consumes, long goal, long before) {
+        if (before < 0 || before >= goal) {
+            return 0L;
+        }
+        return consumes ? goal - before : goal;
+    }
+
+    /** Retained only when a search spans ticks. Equal stock requirements can mask changed progress or payment rules. */
+    public record Progress(boolean consumes, long goal, long before) {
+
+        public boolean matches(boolean consumes, long goal, long before) {
+            return this.consumes == consumes && this.goal == goal && this.before == before;
+        }
+
     }
 
 }

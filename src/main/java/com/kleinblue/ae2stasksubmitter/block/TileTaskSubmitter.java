@@ -5,15 +5,15 @@
 package com.kleinblue.ae2stasksubmitter.block;
 
 import ae2.api.AECapabilities;
-import ae2.api.config.Actionable;
 import ae2.api.networking.GridFlags;
 import ae2.api.networking.GridHelper;
 import ae2.api.networking.IGrid;
+import ae2.api.networking.IGridNode;
+import ae2.api.networking.IGridNodeListener;
 import ae2.api.networking.IManagedGridNode;
 import ae2.api.networking.security.IActionSource;
 import ae2.api.networking.storage.IStorageService;
 import ae2.api.stacks.AEItemKey;
-import ae2.api.stacks.AEKey;
 import ae2.api.stacks.KeyCounter;
 import ae2.api.storage.MEStorage;
 import ae2.me.helpers.IGridConnectedTile;
@@ -28,17 +28,20 @@ import com.kleinblue.ae2stasksubmitter.ModBlocks;
 import com.kleinblue.ae2stasksubmitter.Tags;
 import com.kleinblue.ae2stasksubmitter.grid.GridOwner;
 import com.kleinblue.ae2stasksubmitter.quest.ConsumePolicy;
+import com.kleinblue.ae2stasksubmitter.quest.QuestEligibility;
 import com.kleinblue.ae2stasksubmitter.quest.QuestTaskCache;
 import com.kleinblue.ae2stasksubmitter.quest.SubmissionPlan;
+import com.kleinblue.ae2stasksubmitter.quest.SubmissionReceipt;
 import com.kleinblue.ae2stasksubmitter.quest.TargetCache;
-import com.kleinblue.ae2stasksubmitter.storage.InventoryIndex;
+import com.kleinblue.ae2stasksubmitter.quest.TaskMatchCache;
+import com.kleinblue.ae2stasksubmitter.storage.InventorySearch;
+import com.kleinblue.ae2stasksubmitter.storage.NetworkPayment;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -46,13 +49,18 @@ import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ITickable;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.util.Constants;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -74,11 +82,25 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     public static final byte STATUS_ACTIVE = 3;
     public static final byte STATUS_DUPLICATE = 4;
     public static final byte STATUS_ERROR = 5;
+    public static final byte STATUS_REFUND = 6;
 
     private static final String TAG_OWNER = "Owner";
     private static final String TAG_AUTO_CONSUME = "AutoConsume";
     private static final String TAG_STATUS = "Status";
     private static final String TAG_COMPLETED = "Completed";
+    private static final String TAG_POWERED = "Powered";
+    private static final String TAG_ORBIT_STATUS = "OrbitStatus";
+    private static final String TAG_ORBIT_THEME = "OrbitTheme";
+    private static final String TAG_WORK_SEQUENCE = "WorkSequence";
+    private static final TileNodeListener<TileTaskSubmitter> NODE_LISTENER = new TileNodeListener<>() {
+
+        @Override
+        public void onInWorldConnectionChanged(TileTaskSubmitter owner, IGridNode node) {
+            // Disconnecting an unpowered cable does not trigger a power change.
+            owner.updateOrbitPower();
+        }
+
+    };
 
     /**
      * Every submitter that is currently loaded, so the stats command can report on all of them without walking worlds.
@@ -89,12 +111,23 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     private final IManagedGridNode mainNode;
     private final IActionSource actionSource;
     private final Map<Integer, Long> cooldowns = new HashMap<>();
-    private final InventoryIndex inventoryIndex = new InventoryIndex();
-    private final Map<AEKey, Long> reserved = new HashMap<>();
-    private final List<AEItemKey> candidateKeys = new ArrayList<>();
+    private final InventorySearch search = new InventorySearch();
+    private final NetworkPayment payment = new NetworkPayment();
+    private final InventorySearch backgroundSearch = new InventorySearch();
+    private final LinkedHashMap<ItemTask, InventorySearch.Mode> backgroundTasks = new LinkedHashMap<>();
 
-    private long[] scratchAmounts = new long[0];
-    private boolean[] scratchMatches = new boolean[0];
+    private boolean scanDue;
+    private boolean lastWasRegular;
+    private KeyCounter sliceInventory;
+    private InventorySearch.Mode pendingMode;
+
+    private ItemTask pendingTask;
+    private QuestData pendingTeam;
+    private MEStorage pendingStorage;
+    private ConsumePolicy.Progress pendingProgress;
+    private long deadline;
+    private long yields;
+    private int lastCandidates;
     private int taskCursor;
 
     private long lastScanNanos;
@@ -107,21 +140,25 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     private boolean autoConsume;
     private byte status = STATUS_NO_GRID;
     private int completedLastScan;
+    private boolean orbitPowered;
+    private byte orbitStatus = STATUS_NO_GRID;
+    private OrbitTheme orbitTheme = OrbitTheme.NEBULA;
+    // The chunk renderer may read the resolved palette from a worker thread.
+    private volatile OrbitTheme displayedOrbitTheme = OrbitTheme.NEBULA;
+    private int workSequence;
+    private OrbitClock orbitClock;
+    private AxisAlignedBB renderBounds;
+    private BlockPos renderPos;
     private int tickCounter;
     private long nextFailureLog;
 
     public TileTaskSubmitter() {
-        this.mainNode = GridHelper.createManagedNode(this, TileNodeListener.INSTANCE)
+        this.mainNode = GridHelper.createManagedNode(this, NODE_LISTENER)
             .setInWorldNode(true)
             .setTagName("task_submitter")
             .setFlags(GridFlags.REQUIRE_CHANNEL);
         this.actionSource = new MachineSource(this);
         this.autoConsume = Config.defaultAutoConsume;
-    }
-
-    private static boolean accepts(ItemTask task, AEItemKey key) {
-        ItemStack stack = key.getReadOnlyStack();
-        return !stack.isEmpty() && task.test(stack);
     }
 
     /**
@@ -136,29 +173,45 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     @Override
     public void update() {
         World world = this.getWorld();
-        if (world == null || world.isRemote) {
+        if (world == null) {
             return;
         }
-        // Submitters placed at the same time would otherwise scan and rebuild their item index on the same tick, so a
-        // server with one submitter per team would pile every machine into a single tick. Offsetting the phase by
-        // position spreads them over the whole interval instead.
+        if (world.isRemote) {
+            if (this.orbitClock == null) {
+                this.orbitClock = new OrbitClock(this.orbitPowered, this.workSequence);
+            }
+            this.orbitClock.tick();
+            if (this.orbitTheme == OrbitTheme.AUTO) {
+                this.updateDisplayedOrbitTheme();
+            }
+            return;
+        }
         this.tickCounter++;
         int phase = Math.floorMod(this.pos.getX() * 73856093 ^ this.pos.getY() * 19349663 ^ this.pos.getZ() * 83492791,
             Config.scanIntervalTicks
         );
-        if (Math.floorMod(this.tickCounter, Config.scanIntervalTicks) != phase) {
-            return;
+        this.scanDue |= Math.floorMod(this.tickCounter, Config.scanIntervalTicks) == phase;
+        if (this.scanDue || this.pendingTask != null || !this.backgroundTasks.isEmpty()) {
+            ScanQueue.schedule(this);
         }
+    }
+
+    void runScan(long serverDeadline) {
         long start = System.nanoTime();
+        this.deadline = start + Math.min(Config.scanBudgetMicros * 1000L, serverDeadline - start);
+        this.lastScanTasks = 0;
+        this.lastCandidates = 0;
         try {
             this.scanNetwork();
         } catch (RuntimeException error) {
-            // Tasks, filters and storage providers of other mods can throw at any point of a scan, and an exception
-            // escaping a tile entity update takes the whole server tick down. The cycle is dropped, the machine says
-            // so and tries again on its next turn.
             this.publishState(STATUS_ERROR, 0);
             this.reportScanFailure(error);
         } finally {
+            this.sliceInventory = null;
+            this.search.clear();
+            if (this.pendingTask == null) {
+                this.backgroundSearch.clear();
+            }
             this.recordScan(System.nanoTime() - start);
         }
     }
@@ -189,18 +242,6 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         }
     }
 
-    /**
-     * Spreads index rebuilds of many submitters over time, so a server with one machine per team does not rebuild every
-     * index on the same tick.
-     *
-     * @return how long this submitter may keep its item index
-     */
-    private int indexTtlTicks() {
-        int base = Config.inventoryIndexTicks;
-        int spread = Math.max(1, base / 5);
-        return base + Math.floorMod(this.pos.hashCode(), spread + 1);
-    }
-
     private void scanNetwork() {
         IGrid grid = this.mainNode.getGrid();
         if (grid == null) {
@@ -211,284 +252,227 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
             this.publishState(STATUS_NO_CHANNEL, 0);
             return;
         }
-
-        QuestData questData = this.resolveQuestData();
-        if (questData == null) {
-            this.publishState(STATUS_NO_TEAM, 0);
-            return;
-        }
-
-        IStorageService storageService = grid.getService(IStorageService.class);
-        if (storageService == null) {
-            this.publishState(STATUS_NO_GRID, 0);
-            return;
-        }
-        MEStorage storage = storageService.getInventory();
+        IStorageService service = grid.getService(IStorageService.class);
+        MEStorage storage = service == null ? null : service.getInventory();
         if (storage == null) {
             this.publishState(STATUS_NO_GRID, 0);
             return;
         }
-        // Only a submitter that is actually able to work holds the network slot, so a misconfigured one cannot block
-        // a working one for the whole session.
+        // Returning held items does not require an active quest team or permission to submit new tasks.
+        if (this.payment.pending()) {
+            this.refund(storage);
+            if (this.payment.pending()) {
+                this.publishState(STATUS_REFUND, 0);
+                return;
+            }
+        }
+        QuestData team = this.resolveQuestData();
+        if (team == null) {
+            this.publishState(STATUS_NO_TEAM, 0);
+            return;
+        }
         if (!GridOwner.claim(grid, this, Config.scanIntervalTicks * 2L + 40L)) {
             this.publishState(STATUS_DUPLICATE, 0);
             return;
         }
-
         List<ItemTask> tasks = QuestTaskCache.get();
         if (tasks.isEmpty()) {
+            this.clearWork();
             this.publishState(STATUS_ACTIVE, 0);
             return;
         }
-
-        // The index is rebuilt at most once every few seconds, so a scan costs one lookup per stack a task can use
-        // instead of one walk over every key on the network. A huge disk therefore does not make the scan slower.
-        KeyCounter cachedInventory = storageService.getCachedInventory();
         long now = this.getWorld().getTotalWorldTime();
-        TargetCache.Required required = TargetCache.required();
-        this.inventoryIndex.refresh(cachedInventory, now, this.indexTtlTicks(), required.items(),
-            required.isEverything()
-        );
-        this.cooldowns.entrySet().removeIf(entry -> entry.getValue() <= now);
-        this.reserved.clear();
-
-        boolean defaultConsumeItems = ServerQuestFile.INSTANCE.defaultTeamConsumeItems;
-
-        // Tasks are spread over several scans, so a quest book with thousands of item tasks cannot spike a tick.
-        if (this.taskCursor >= tasks.size()) {
-            this.taskCursor = 0;
-        }
-        int budget = Math.min(tasks.size(), Config.tasksPerScan);
-        this.lastScanTasks = budget;
         int completed = 0;
-        for (int i = 0; i < budget; i++) {
-            ItemTask task = tasks.get(this.taskCursor);
-            this.taskCursor = (this.taskCursor + 1) % tasks.size();
-            if (this.trySubmit(task, questData, defaultConsumeItems, storage, cachedInventory, now)) {
-                completed++;
+        int budget = Math.min(tasks.size(), Config.tasksPerScan);
+        boolean background = this.pendingTask != null || !this.backgroundTasks.isEmpty();
+        if (background && (!this.scanDue || this.lastWasRegular)) {
+            this.lastWasRegular = false;
+            ConsumePolicy.Progress continuation = this.pendingProgress;
+            ItemTask task;
+            InventorySearch.Mode mode;
+            boolean valid = true;
+            if (this.pendingTask != null) {
+                task = this.pendingTask;
+                mode = this.pendingMode;
+                valid = this.pendingStorage == storage && this.pendingTeam == team;
+                this.cancelSearch();
+            } else {
+                var queued = this.backgroundTasks.pollFirstEntry();
+                task = queued.getKey();
+                mode = queued.getValue();
+            }
+            if (valid && ServerQuestFile.INSTANCE.getTask(task.id) == task) {
+                this.lastScanTasks++;
+                if (this.trySubmit(task, team, service, storage, now, mode, continuation)) {
+                    completed++;
+                }
+            }
+            if (this.pendingTask != null) {
+                this.yields++;
+            }
+        } else {
+            this.lastWasRegular = true;
+            this.scanDue = false;
+            // A broad filter never holds up the normal round robin, even when it takes many ticks to finish.
+            while (this.lastScanTasks < budget && !this.payment.pending()) {
+                if (this.taskCursor >= tasks.size()) {
+                    this.taskCursor = 0;
+                }
+                ItemTask task = tasks.get(this.taskCursor++);
+                this.lastScanTasks++;
+                if (task != this.pendingTask &&
+                    !this.backgroundTasks.containsKey(task) &&
+                    this.trySubmit(task, team, service, storage, now, InventorySearch.Mode.FAST, null)) {
+                    completed++;
+                }
+                if (this.lastCandidates >= Config.candidatesPerSlice || System.nanoTime() - this.deadline >= 0) {
+                    if (this.lastScanTasks < budget) {
+                        this.yields++;
+                    }
+                    break;
+                }
             }
         }
-        this.publishState(STATUS_ACTIVE, completed);
+        this.publishState(this.payment.pending() ? STATUS_REFUND : STATUS_ACTIVE, completed);
     }
 
-    private boolean trySubmit(ItemTask task, QuestData questData, boolean defaultConsumeItems, MEStorage storage,
-        KeyCounter inventory, long now
+    private void clearWork() {
+        this.scanDue = false;
+        this.backgroundTasks.clear();
+        this.cancelSearch();
+        this.search.clear();
+        this.backgroundSearch.clear();
+    }
+
+    private void cancelSearch() {
+        this.pendingTask = null;
+        this.pendingMode = null;
+        this.pendingTeam = null;
+        this.pendingStorage = null;
+        this.pendingProgress = null;
+    }
+
+    private boolean trySubmit(ItemTask task, QuestData team, IStorageService service, MEStorage storage, long now,
+        InventorySearch.Mode mode, ConsumePolicy.Progress continuation
     ) {
-        if (task.invalid) {
+        if (task.invalid || task.onlyFromCrafting.isTrue()) {
             return false;
         }
         Long cooldown = this.cooldowns.get(task.id);
-        if (cooldown != null && cooldown > now) {
-            return false;
-        }
-        if (task.onlyFromCrafting.isTrue()) {
-            return false;
-        }
-        // FTB resolves the task's own tristate against the quest file default, exactly like ItemTask#canInsertItem.
-        boolean taskConsumes = task.consumeItems != null && task.consumeItems.get(defaultConsumeItems);
-        if (!ConsumePolicy.maySubmit(taskConsumes, this.autoConsume)) {
-            return false;
-        }
-        if (!task.canStart(questData)) {
-            return false;
-        }
-
-        TaskData taskData = questData.taskData.get(task.id);
-        if (taskData != null && taskData.isComplete()) {
-            return false;
-        }
-        long progress = taskData == null ? 0L : taskData.progress;
-        long needed = task.getMaxProgress() - progress;
-        if (needed <= 0) {
-            return false;
-        }
-
-        this.collectCandidates(task, inventory);
-        int candidates = this.candidateKeys.size();
-        this.ensureScratch(candidates);
-        long covered = 0L;
-        int used = 0;
-        for (int i = 0; i < candidates; i++) {
-            AEItemKey key = this.candidateKeys.get(i);
-            long available = this.availableIn(inventory, key);
-            this.scratchAmounts[i] = available;
-            this.scratchMatches[i] = false;
-            if (available <= 0 || !accepts(task, key)) {
-                continue;
+        if (cooldown != null) {
+            if (cooldown > now) {
+                return false;
             }
-            this.scratchMatches[i] = true;
-            covered += available;
-            used = i + 1;
-            if (covered >= needed) {
-                break;
+            this.cooldowns.remove(task.id);
+        }
+        boolean consumes = task.canInsertItem();
+        if (!ConsumePolicy.maySubmit(consumes, this.autoConsume)) {
+            return false;
+        }
+        TaskData<?> data = team.taskData.get(task.id);
+        long before = data == null ? 0L : data.progress;
+        long goal = task.getMaxProgress();
+        long needed = ConsumePolicy.requiredStock(consumes, goal, before);
+        if (needed == 0 || (continuation != null && !continuation.matches(consumes, goal, before))) {
+            return false;
+        }
+        boolean deferred = QuestEligibility.deferFullCheck(task);
+        if (!QuestEligibility.canSearch(task, team, deferred)) {
+            return false;
+        }
+
+        boolean regular = mode == InventorySearch.Mode.FAST;
+        InventorySearch lookup = regular ? this.search : this.backgroundSearch;
+        InventorySearch.Targets targets = TargetCache.get(task);
+        if (regular && targets.filtered()) {
+            this.backgroundTasks.put(task, InventorySearch.Mode.SLICED);
+            return false;
+        }
+        // Read once per slice, lazily. Completed, locked and disabled tasks never cause AE to rebuild its cache.
+        if (this.sliceInventory == null) {
+            this.sliceInventory = service.getCachedInventory();
+        }
+        int limit = Config.candidatesPerSlice - this.lastCandidates;
+        var matcher = new TaskMatchCache(task);
+        if (continuation != null) {
+            lookup.resume(this.sliceInventory, matcher, limit, this.deadline);
+        } else {
+            lookup.start(this.sliceInventory, targets, matcher, needed, limit, this.deadline, mode);
+        }
+        this.lastCandidates += lookup.checked();
+        if (lookup.overflow()) {
+            this.backgroundTasks.put(task, InventorySearch.Mode.SLICED);
+            return false;
+        }
+        if (lookup.pending()) {
+            this.pendingTask = task;
+            this.pendingMode = mode;
+            this.pendingTeam = team;
+            this.pendingStorage = storage;
+            this.pendingProgress = continuation == null
+                ? new ConsumePolicy.Progress(consumes, goal, before)
+                : continuation;
+            return false;
+        }
+        if (!lookup.ready() || (deferred && !task.canStart(team))) {
+            return false;
+        }
+
+        List<AEItemKey> keys = lookup.matched();
+        SubmissionPlan plan = consumes ? this.payment.verify(keys, needed, storage, this.actionSource) : null;
+        if (consumes ? plan == null : !this.payment.canExtract(keys, needed, storage, this.actionSource)) {
+            // A visible but locked key may have hidden usable alternatives behind the early exit.
+            if (mode != InventorySearch.Mode.ALL_MATCHES) {
+                this.backgroundTasks.put(task, InventorySearch.Mode.ALL_MATCHES);
             }
-        }
-        if (covered < needed) {
             return false;
         }
-
-        SubmissionPlan plan = SubmissionPlan.plan(needed, this.scratchAmounts, this.scratchMatches, used);
-        if (plan == null) {
+        // FTB's getter creates missing task data without overwriting progress recorded since the lookup began.
+        data = team.getTaskData(task);
+        if (data == null ||
+            data.task != task ||
+            data.progress != before ||
+            task.getMaxProgress() != goal ||
+            task.invalid ||
+            task.onlyFromCrafting.isTrue() ||
+            task.canInsertItem() != consumes ||
+            !ConsumePolicy.maySubmit(consumes, this.autoConsume) ||
+            !task.canStart(team)) {
             return false;
         }
-        // The task data has to exist before the network is touched, otherwise a failure here would strand the items
-        // this submission just took.
-        if (taskData == null) {
-            questData.createTaskData(task);
-            taskData = questData.getTaskData(task);
-        }
-        if (taskData == null) {
-            return false;
-        }
-
-        Map<AEKey, Long> taken = taskConsumes ? this.consume(plan, storage) : null;
-        if (taskConsumes && taken == null) {
-            return false;
-        }
-        // addProgress silently does nothing when the task can no longer start, so the progress is compared and the
-        // items are put back when nothing was written.
-        long before = taskData.progress;
         try {
-            taskData.addProgress(needed);
-        } catch (RuntimeException error) {
-            this.refund(storage, taken);
-            throw error;
-        }
-        if (taskData.progress <= before) {
-            this.refund(storage, taken);
-            return false;
-        }
-        // Every completion starts a cooldown, not just the detecting one: a repeatable quest that consumes items would
-        // otherwise be finished again on the very next scan and hand its rewards out once per second.
-        this.cooldowns.put(task.id, now + Config.repeatCooldownTicks);
-        return true;
-    }
-
-    /**
-     * Takes the items a plan asks for, or nothing at all.
-     *
-     * <p>
-     * The plan is built from the cached inventory, which can be older than the network: external containers that only
-     * accept items, storage buses with a non NONE filter, other storage providers and plain timing can all make an
-     * extraction come back short. Every key is therefore checked with a simulation first, and anything already taken is
-     * put back when a later key fails, so a submission either moves the whole amount or leaves the network untouched.
-     *
-     * @param plan    what to take
-     * @param storage the network inventory
-     * @return what was taken per key, or {@code null} when nothing was taken
-     */
-    private Map<AEKey, Long> consume(SubmissionPlan plan, MEStorage storage) {
-        for (int i = 0; i < plan.size(); i++) {
-            long wanted = plan.take(i);
-            if (wanted <= 0) {
-                continue;
+            if (consumes && !this.payment.take(keys, plan, storage, this.actionSource)) {
+                return false;
             }
-            long found = storage.extract(this.candidateKeys.get(i), wanted, Actionable.SIMULATE, this.actionSource);
-            if (found < wanted) {
-                return null;
-            }
-        }
-
-        Map<AEKey, Long> taken = new HashMap<>();
-        long remaining = plan.needed();
-        try {
-            for (int i = 0; i < plan.size() && remaining > 0; i++) {
-                long wanted = plan.take(i);
-                if (wanted <= 0) {
-                    continue;
-                }
-                AEItemKey key = this.candidateKeys.get(i);
-                long extracted = storage.extract(key, wanted, Actionable.MODULATE, this.actionSource);
-                if (extracted <= 0) {
-                    continue;
-                }
-                remaining -= extracted;
-                taken.merge(key, extracted, Long::sum);
-                this.reserved.merge(key, extracted, Long::sum);
-            }
-        } catch (RuntimeException error) {
-            this.refund(storage, taken);
-            throw error;
-        }
-        if (remaining > 0) {
-            this.refund(storage, taken);
-            return null;
-        }
-        return taken;
-    }
-
-    /**
-     * Puts items back into the network and forgets that they were reserved.
-     *
-     * @param storage the network inventory
-     * @param taken   what to put back, may be {@code null}
-     */
-    private void refund(MEStorage storage, Map<AEKey, Long> taken) {
-        if (taken == null) {
-            return;
-        }
-        for (Map.Entry<AEKey, Long> entry : taken.entrySet()) {
-            AEKey key = entry.getKey();
-            long amount = entry.getValue();
-            long returned = storage.insert(key, amount, Actionable.MODULATE, this.actionSource);
-            this.reserved.merge(key, -amount, Long::sum);
-            if (returned < amount) {
-                LOGGER.warn("Put only {} of {} {} back into the network", returned, amount, key);
-            }
-        }
-        taken.clear();
-    }
-
-    /**
-     * Collects the stacks a task could be paid with: the exact stacks it asks for plus every other stack of the same
-     * item types, which covers damage and NBT variants the task itself treats as equal.
-     *
-     * @param task      the task being attempted
-     * @param inventory the cached inventory of the network
-     */
-    private void collectCandidates(ItemTask task, KeyCounter inventory) {
-        this.candidateKeys.clear();
-        TargetCache.Targets targets = TargetCache.get(task);
-        if (targets.isWide()) {
-            // A filter task can accept a large share of the pack; only such a task pays for a walk over the index.
-            for (List<AEItemKey> group : this.inventoryIndex.groups()) {
-                for (int i = 0; i < group.size(); i++) {
-                    AEItemKey key = group.get(i);
-                    if (this.availableIn(inventory, key) > 0 && accepts(task, key)) {
-                        this.candidateKeys.add(key);
+            try (SubmissionReceipt receipt = new SubmissionReceipt(data)) {
+                try {
+                    data.addProgress(goal - before);
+                } finally {
+                    // A synchronous auto-claim can reset progress, and a later callback can throw after success.
+                    if (receipt.confirmed(goal)) {
+                        this.payment.commit();
+                        this.cooldowns.put(task.id, now + Config.repeatCooldownTicks);
                     }
                 }
+                return receipt.confirmed(goal);
             }
-            return;
-        }
-        for (AEItemKey key : targets.exact()) {
-            this.addCandidate(key);
-        }
-        for (Item item : targets.items()) {
-            for (AEItemKey key : this.inventoryIndex.candidates(item)) {
-                this.addCandidate(key);
+        } finally {
+            if (this.payment.pending()) {
+                this.refund(storage);
             }
         }
     }
 
-    private void addCandidate(AEItemKey key) {
-        if (key != null && !this.candidateKeys.contains(key)) {
-            this.candidateKeys.add(key);
+    private void refund(MEStorage storage) {
+        try {
+            this.payment.refund(storage, this.actionSource, this.deadline);
+        } finally {
+            this.markDirty();
         }
     }
 
-    private long availableIn(KeyCounter inventory, AEItemKey key) {
-        if (inventory == null) {
-            return 0L;
-        }
-        return inventory.get(key) - this.reserved.getOrDefault(key, 0L);
-    }
-
-    private void ensureScratch(int size) {
-        if (this.scratchAmounts.length < size) {
-            this.scratchAmounts = new long[size];
-            this.scratchMatches = new boolean[size];
-        }
+    public boolean hasPendingReturns() {
+        return this.payment.pending();
     }
 
     private QuestData resolveQuestData() {
@@ -574,8 +558,90 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         return this.completedLastScan;
     }
 
+    public boolean isOrbitPowered() {
+        return this.orbitPowered;
+    }
+
+    /** The live cable and channel state can change between scans. Leave the GUI's scan result intact. */
+    public byte getOrbitStatus() {
+        return this.orbitPowered && this.payment.pending() ? STATUS_REFUND : this.orbitStatus;
+    }
+
+    public OrbitTheme getOrbitTheme() {
+        return this.orbitTheme;
+    }
+
+    public OrbitTheme getDisplayedOrbitTheme() {
+        return this.displayedOrbitTheme;
+    }
+
+    public void setOrbitTheme(OrbitTheme theme) {
+        if (theme == null ||
+            theme == this.orbitTheme ||
+            this.world == null ||
+            this.world.isRemote ||
+            this.isInvalid()) {
+            return;
+        }
+        this.orbitTheme = theme;
+        this.updateDisplayedOrbitTheme();
+        this.sync();
+    }
+
+    private void updateDisplayedOrbitTheme() {
+        OrbitTheme displayed = this.orbitTheme.displayed(this.world == null ? 0L : this.world.getTotalWorldTime());
+        if (displayed != this.displayedOrbitTheme) {
+            this.displayedOrbitTheme = displayed;
+            if (this.world != null && this.world.isRemote) {
+                this.world.markBlockRangeForRenderUpdate(this.pos, this.pos);
+            }
+        }
+    }
+
+    public double getOrbitTime(float partialTicks) {
+        return this.orbitClock == null ? 0.0 : this.orbitClock.time(partialTicks);
+    }
+
+    public double getEffectTime(float partialTicks) {
+        return this.orbitClock == null ? 0.0 : this.orbitClock.effectTime(partialTicks);
+    }
+
+    public float getProjectionLevel(float partialTicks) {
+        return this.orbitClock == null ? 0.0F : this.orbitClock.projectionLevel(partialTicks);
+    }
+
+    public float getWorkIntensity(float partialTicks) {
+        return this.orbitClock == null ? 0.0F : this.orbitClock.intensity(partialTicks);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public AxisAlignedBB getRenderBoundingBox() {
+        if (this.renderPos != this.pos) {
+            this.renderBounds = new AxisAlignedBB(this.pos.add(-1, 0, -1), this.pos.add(2, 3, 2));
+            this.renderPos = this.pos;
+        }
+        return this.renderBounds;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public double getMaxRenderDistanceSquared() {
+        return 64.0 * 64.0;
+    }
+
     private void publishState(byte newStatus, int completed) {
+        if (newStatus != STATUS_ACTIVE) {
+            this.clearWork();
+        }
+        if (completed > 0) {
+            this.workSequence++;
+        }
         if (this.status == newStatus && this.completedLastScan == completed) {
+            if (completed > 0) {
+                // Equal counts in consecutive successful scans still represent distinct bursts of work.
+                this.notifyClient();
+            }
             return;
         }
         this.status = newStatus;
@@ -585,10 +651,38 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
 
     private void sync() {
         this.markDirty();
+        this.notifyClient();
+    }
+
+    private void notifyClient() {
         World world = this.getWorld();
-        if (world != null && !world.isRemote) {
+        if (world != null && !world.isRemote && !this.isInvalid() && world.isBlockLoaded(this.pos, false)) {
             IBlockState state = world.getBlockState(this.pos);
             world.notifyBlockUpdate(this.pos, state, state, 3);
+        }
+    }
+
+    @Override
+    public void onMainNodeStateChanged(IGridNodeListener.State reason) {
+        this.updateOrbitPower();
+    }
+
+    private void updateOrbitPower() {
+        if (this.world == null || this.world.isRemote || this.isInvalid()) {
+            return;
+        }
+        // AE2 gives even an isolated node a singleton grid. Only a connected node can light the projector.
+        var node = this.mainNode.getNode();
+        boolean connected = node != null && !node.getConnections().isEmpty();
+        boolean powered = connected && node.isPowered();
+        byte link = STATUS_NO_GRID;
+        if (connected) {
+            link = powered && node.meetsChannelRequirements() ? STATUS_ACTIVE : STATUS_NO_CHANNEL;
+        }
+        if (this.orbitPowered != powered || this.orbitStatus != link) {
+            this.orbitPowered = powered;
+            this.orbitStatus = link;
+            this.notifyClient();
         }
     }
 
@@ -609,6 +703,7 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         }
         this.mainNode.setVisualRepresentation(new ItemStack(ModBlocks.TASK_SUBMITTER));
         this.mainNode.create(world, this.pos);
+        this.updateOrbitPower();
     }
 
     @Override
@@ -623,15 +718,22 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     @Override
     public void onChunkUnload() {
         super.onChunkUnload();
-        GridOwner.release(this.mainNode.getGrid(), this);
-        this.mainNode.destroy();
+        this.detach();
     }
 
     @Override
     public void invalidate() {
         super.invalidate();
-        LOADED.remove(this);
-        GridOwner.release(this.mainNode.getGrid(), this);
+        this.detach();
+    }
+
+    private void detach() {
+        if (this.world != null && !this.world.isRemote) {
+            ScanQueue.cancel(this);
+            LOADED.remove(this);
+            this.clearWork();
+            GridOwner.release(this.mainNode.getGrid(), this);
+        }
         this.mainNode.destroy();
     }
 
@@ -660,12 +762,12 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         return this.lastScanTasks;
     }
 
-    public int getIndexedKeys() {
-        return this.inventoryIndex.keyCount();
+    public int getLastCandidates() {
+        return this.lastCandidates;
     }
 
-    public int getIndexRebuilds() {
-        return this.inventoryIndex.rebuilds();
+    public long getYields() {
+        return this.yields;
     }
 
     public UUID getOwnerId() {
@@ -673,7 +775,7 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     }
 
     /**
-     * Clears the scan timings and the index counters, so a fresh measurement can be taken.
+     * Clears the scan timings and the candidate counters, so a fresh measurement can be taken.
      */
     public void resetStats() {
         this.lastScanNanos = 0L;
@@ -681,7 +783,8 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         this.peakScanNanos = 0L;
         this.totalScans = 0L;
         this.lastScanTasks = 0;
-        this.inventoryIndex.resetRebuilds();
+        this.lastCandidates = 0;
+        this.yields = 0;
     }
 
     @Override
@@ -701,6 +804,7 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
         this.mainNode.loadFromNBT(compound);
+        this.payment.read(compound);
         if (compound.hasKey(TAG_OWNER)) {
             try {
                 this.ownerId = UUID.fromString(compound.getString(TAG_OWNER));
@@ -713,6 +817,8 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
         this.autoConsume = compound.hasKey(TAG_AUTO_CONSUME)
             ? compound.getBoolean(TAG_AUTO_CONSUME)
             : Config.defaultAutoConsume;
+        this.orbitTheme = readOrbitTheme(compound);
+        this.updateDisplayedOrbitTheme();
         this.status = compound.getByte(TAG_STATUS);
         this.completedLastScan = compound.getInteger(TAG_COMPLETED);
     }
@@ -721,22 +827,46 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
     public NBTTagCompound writeToNBT(NBTTagCompound compound) {
         super.writeToNBT(compound);
         this.mainNode.saveToNBT(compound);
+        this.payment.write(compound);
         if (this.ownerId != null) {
             compound.setString(TAG_OWNER, this.ownerId.toString());
         }
+        this.writeGuiState(compound);
+        return compound;
+    }
+
+    private void writeGuiState(NBTTagCompound compound) {
         compound.setBoolean(TAG_AUTO_CONSUME, this.autoConsume);
+        compound.setByte(TAG_ORBIT_THEME, (byte) this.orbitTheme.id());
         compound.setByte(TAG_STATUS, this.status);
         compound.setInteger(TAG_COMPLETED, this.completedLastScan);
-        return compound;
+    }
+
+    private static OrbitTheme readOrbitTheme(NBTTagCompound compound) {
+        if (compound.hasKey(TAG_ORBIT_THEME, Constants.NBT.TAG_BYTE)) {
+            OrbitTheme theme = OrbitTheme.fromId(compound.getByte(TAG_ORBIT_THEME));
+            if (theme != null) {
+                return theme;
+            }
+        }
+        return OrbitTheme.NEBULA;
     }
 
     @Override
     public NBTTagCompound getUpdateTag() {
-        NBTTagCompound compound = super.getUpdateTag();
-        compound.setBoolean(TAG_AUTO_CONSUME, this.autoConsume);
-        compound.setByte(TAG_STATUS, this.status);
-        compound.setInteger(TAG_COMPLETED, this.completedLastScan);
+        // Only public GUI and animation state belongs in the chunk packet. Never send the refund inventory.
+        NBTTagCompound compound = super.writeToNBT(new NBTTagCompound());
+        this.writeGuiState(compound);
+        compound.setBoolean(TAG_POWERED, this.orbitPowered);
+        compound.setByte(TAG_ORBIT_STATUS, this.getOrbitStatus());
+        compound.setInteger(TAG_WORK_SEQUENCE, this.workSequence);
         return compound;
+    }
+
+    @Override
+    public void handleUpdateTag(NBTTagCompound tag) {
+        super.readFromNBT(tag);
+        this.applyClientState(tag, true);
     }
 
     @Override
@@ -746,12 +876,28 @@ public class TileTaskSubmitter extends TileEntity implements ITickable, IGridCon
 
     @Override
     public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity pkt) {
-        NBTTagCompound compound = pkt.getNbtCompound();
+        this.applyClientState(pkt.getNbtCompound(), false);
+    }
+
+    private void applyClientState(NBTTagCompound compound, boolean initial) {
         if (compound.hasKey(TAG_AUTO_CONSUME)) {
             this.autoConsume = compound.getBoolean(TAG_AUTO_CONSUME);
         }
+        this.orbitTheme = readOrbitTheme(compound);
+        this.updateDisplayedOrbitTheme();
         this.status = compound.getByte(TAG_STATUS);
         this.completedLastScan = compound.getInteger(TAG_COMPLETED);
+        this.orbitPowered = compound.getBoolean(TAG_POWERED);
+        this.orbitStatus = compound.hasKey(TAG_ORBIT_STATUS) ? compound.getByte(TAG_ORBIT_STATUS) : this.status;
+        this.workSequence = compound.getInteger(TAG_WORK_SEQUENCE);
+        if (initial) {
+            this.orbitClock = new OrbitClock(this.orbitPowered, this.workSequence);
+            return;
+        }
+        if (this.orbitClock == null) {
+            this.orbitClock = new OrbitClock(false, 0);
+        }
+        this.orbitClock.update(this.orbitPowered, this.workSequence);
     }
 
 }
