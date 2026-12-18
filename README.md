@@ -2,18 +2,24 @@
 
 接入 ME 网络后，任务提交器会为放置者所在的队伍检查 FTB 任务书中的物品任务。库存满足要求时自动提交，可选择是否消耗物品。
 
+[下载最新正式版](https://github.com/Kt-wang/AE2S-Task-Submitter/releases/latest) · [安装说明](#安装) · [七套配色对照](preview/prism_all.png) · [游戏内切色界面](preview/prism_client/gui.png)
+
 ![五行星投影台的紫晶星云配色，使用游戏几何与贴图离线绘制](preview/prism_runtime.png)
 
-[七套配色对照](preview/prism_all.png) · [游戏内切色界面](preview/prism_client/gui.png)
+## 安装
 
-交互预览 `prism.html` 和七套五行星 Blockbench 工程 `prism_blockbench.zip` 单独打包。若下载的版本附带这些文件，可直接用浏览器打开 HTML，或解压后用 Blockbench 打开对应的 `.bbmodel`。
+从 [GitHub Releases](https://github.com/Kt-wang/AE2S-Task-Submitter/releases) 下载 `ae2s_task_submitter-<版本>.jar`，把同一版本放进客户端和服务端的 `mods/` 目录。更新时请移走旧版 JAR。
 
-## 环境
+| 组件 | 1.0 测试版本 |
+| --- | --- |
+| Minecraft / Cleanroom / Java | 1.12.2 / 0.7.14-alpha / 25 |
+| Applied Energistics 2 Supergiant | 1.1.2 |
+| FTB Library（NovaEng） | 5.5.4-modern.8 |
+| FTB Quests（NovaEng） | 1202.10.0-modern.22 |
+| ItemFilters | 1.0.4.2 |
+| FTB Utilities（NovaEng，可选） | 5.5.1-modern.2 |
 
-- Minecraft 1.12.2 + Cleanroom
-- Applied Energistics 2: Supergiant 1.1.2
-- FTB Quests（NovaEng 分支）+ FTB Library / FTB Utilities + ItemFilters
-- 需要同时装在客户端与服务端
+可选附件 `prism.html` 可用浏览器离线打开。解压 `prism_blockbench.zip` 可在 Blockbench 中编辑七套五行星工程。游戏运行只需模组 JAR 和所需依赖。
 
 ## 行星投影台的放置与接线
 
@@ -106,7 +112,7 @@
 - `/ae2sts stats` 显示汇总和峰值最高的 10 台机器。`/ae2sts stats all` 列出全部。需要 OP 权限。
 - `tick peak` 为全服提交器在单个 tick 内合计执行的最高耗时。`over budget` 统计实际超过软预算的 tick 数。`queued` 显示当前等待执行的机器数，`peak backlog` 是 tick 结束时积压机器数的峰值。
 - `last`、`avg`、`peak` 为一次执行的耗时，包含同步抽取和进度更新。`tasks`、`candidates` 为最近一次的检查数，`yields` 为因分批或预算提前结束的累计次数。汇总平均值包含空闲机器，诊断时应同时检查工作机器的峰值。
-- 用 JDK 25 执行 `./gradlew inventoryBenchmark --offline` 可分别复测 709 个任务的解锁和缺货预筛、5 万种库存的矿辞匹配、重复 NBT 判断和多网络精确查询。精确查询每个网络挂载 16 个模拟存储，前 15 个为空，最后一个有货。数量组轮换测量，预热 60 轮后记录 101 轮中位数和 P95。各场景独立计时，不执行真实世界 tick、实际扣料、任务进度写入或玩家同步。
+- 用 JDK 25 执行 `./gradlew inventoryBenchmark --offline` 可分别复测 815 个物品子任务的解锁和缺货预筛、5 万种库存的矿辞匹配、重复 NBT 判断和多网络精确查询。精确查询每个网络挂载 16 个模拟存储，前 15 个为空，最后一个有货。数量组轮换测量，预热 60 轮后记录 101 轮中位数和 P95。各场景独立计时，不执行真实世界 tick、实际扣料、任务进度写入或玩家同步。
 
 ## 边界情况
 
