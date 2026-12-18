@@ -5,7 +5,7 @@
     "description": "Detects items stored in an ME network that satisfy FTB Quests item tasks and completes those tasks automatically, with an optional auto consume switch.",
     "version": "@{MOD_VERSION}",
     "mcversion": "1.12.2",
-    "url": "",
+    "url": "@{MOD_URL}",
     "updateUrl": "",
     "authorList": ["@{MOD_AUTHORS}"],
     "credits": "",

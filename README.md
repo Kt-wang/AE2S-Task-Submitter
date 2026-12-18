@@ -1,150 +1,30 @@
-# AE2S-Task-Submitter
+# AE2S Task Submitter
 
-接入 ME 网络后，任务提交器会为放置者所在的队伍检查 FTB 任务书中的物品任务。库存满足要求时自动提交，可选择是否消耗物品。
+接入 ME 网络后，任务提交器会根据库存自动完成队伍的 FTB Quests 物品任务。默认只检测库存，需要交付物品时再开启「自动消耗」。
 
-![五行星投影台的紫晶星云配色，使用游戏几何与贴图离线绘制](preview/prism_runtime.png)
+[下载最新正式版](https://github.com/Kt-wang/AE2S-Task-Submitter/releases/latest) · [七套配色](preview/prism_all.png) · [游戏界面](preview/prism_client/gui.png)
 
-[七套配色对照](preview/prism_all.png) · [游戏内切色界面](preview/prism_client/gui.png)
+<p align="center">
+  <img src="preview/prism_runtime.png" alt="紫晶星云配色的五行星投影台" width="420">
+</p>
 
-交互预览 `prism.html` 和七套五行星 Blockbench 工程 `prism_blockbench.zip` 单独打包。若下载的版本附带这些文件，可直接用浏览器打开 HTML，或解压后用 Blockbench 打开对应的 `.bbmodel`。
+## 安装
 
-## 环境
+适用于 **Minecraft 1.12.2 + Cleanroom + Java 25**。客户端和服务端都需要安装同一版本的模组，以及 AE2 Supergiant、FTB Library 和 FTB Quests（NovaEng 版）、ItemFilters。
 
-- Minecraft 1.12.2 + Cleanroom
-- Applied Energistics 2: Supergiant 1.1.2
-- FTB Quests（NovaEng 分支）+ FTB Library / FTB Utilities + ItemFilters
-- 需要同时装在客户端与服务端
+## 使用
 
-## 行星投影台的放置与接线
+1. 留出 **3 × 3 × 3** 的空间，在底层中央放置提交器。
+2. 从底座正下方接入有电且有可用频道的 ME 网络。每个网络只运行一台提交器。
+3. 右键打开界面，设置自动消耗和投影配色。点击 **A** 可让七套配色自动轮换。
 
-1. 留出 **宽 3 格、高 3 格、深 3 格** 的空间。提前将 ME 线缆铺到**底层中心正下方**。外圈和上方投影区不接线。
-2. 在底层中央放置一个任务提交器，正面朝向玩家。27 格都须为空气、已加载、有建造权限。底座处不能有妨碍放置的实体。
-3. 右键底座或投影打开机器。上方投影允许玩家穿过，仍占用建造空间。挖掉底层中央方块会拆除整台设备。待退款时先让原网络收回物品。
+<details>
+<summary>从源码构建</summary>
 
-整台共用一个方块实体和一个 AE2 节点。其余 26 格负责占位、碰撞和交互，不独立巡检。旧版单格机器不会自动补齐框架。
+使用 JDK 25，将以下文件放入 `libs/`，再运行 `./gradlew build`（Windows 用 `.\gradlew.bat build`）。
 
-## 在游戏里切换投影配色
+- `FTB-Library-NovaEng-5.5.4-modern.8.jar`
+- `FTBQuests-1202.10.0-modern.22.jar`
+- `ItemFilters-1.0.4.2.jar`
 
-右键机器，在界面底部单击色块。鼠标悬停可查看名称，色块下方的短线标出当前选择。点击最右侧的 **A** 可以按世界时间每 240 游戏刻轮换一次，正常速度下约 12 秒。再次点击任意色块就能固定配色。
-
-| 色块顺序 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 客户端渲染图 | [星海鎏金](preview/prism_client/gilded.png) | [紫晶星云](preview/prism_client/nebula.png) | [极光翡翠](preview/prism_client/jade.png) | [绯红日冕](preview/prism_client/corona.png) | [霜月银辉](preview/prism_client/frost.png) | [黑曜熔金](preview/prism_client/amber.png) | [星樱流霞](preview/prism_client/sakura.png) |
-
-配色随每台机器单独存档，附近玩家共享选择。新机器和未设置配色的旧存档默认使用紫晶星云。切色同时改变底座、星核、星环和五颗行星的光照，保留各自行星的表面特征。切换不会重置动画、触发巡检或改变自动消耗设置。[查看切色界面](preview/prism_client/gui.png)
-
-## 投影状态
-
-| 状态 | 表现 |
-| --- | --- |
-| 未接网或断电后待机 | 四个投影模块停靠在圆台上，保留呼吸灯 |
-| 通电 | 模块升起，投影从下至上逐层展开，持续约 1.5 秒 |
-| 正常运转 | 半透明星球内的晶体和经纬线相对转动，土星、海王星、火星、金星和水星环绕运行。反光随轨道位置和观察方向变化 |
-| 成功提交 | 星球短暂加速，金色光波向外扩散 |
-| 有电但缺少频道 | 琥珀色星环 |
-| 有电且有待退物品 | 红色星环脉冲 |
-| 断电 | 立即冻结角度，投影约 0.9 秒内渐暗收起 |
-
-客户端根据供电、频道、待退款状态和提交事件驱动动画。自动轮换、反光和投影都在客户端计算，轮换时无需服务端定时发包。底座使用静态方块模型，投影在距离约 24 格以外使用简化网格。投影自发光不改变世界光照。页首预览的星空仅用于展示，浏览器版的光照与游戏内可能略有差别。
-
-## 工作方式
-
-方块需要 ME 网络频道和电力。它按 `scanIntervalTicks` 的间隔轮转任务，为放置者所属的 FTB 队伍工作。非玩家放置的机器由首次打开 GUI 的玩家绑定。
-
-- **检测型任务**要求当前 ME 网络能取出全部目标数量。曾经持有 6 个、任务要求 9 个时，ME 中仍需有 9 个可取物品，成功后只补 3 点进度。机器先查缓存，再模拟抽取，既不移动物品也不生成扣料计划。
-- **消费型任务**通过 FTB 的 `ItemTask.canInsertItem()` 判定，包括可重复任务。关闭「自动消耗」会跳过这类任务。开启后只为未支付的差额模拟和抽取，最后写进度。
-- **退款**会在实际抽取不足或进度写入被拒时执行。网络暂时装不下的部分保存在提交器的 NBT 中。机器暂停新提交并定期重试，待退还期间无法正常挖走。请给原网络腾出空间或接入可写的存储。
-- **冷却**按机器和任务 ID 计算，默认 600 tick。可重复任务若在自动领奖时立即清零，提交器会依据本次同队伍、同任务的 FTB 完成事件确认付款并进入冷却。仅合成获得的任务会被跳过。
-
-新配置默认关闭自动消耗。升级时已有配置和机器保存的开关会保留。每个 ME 网络只让一台提交器巡检，坐标较小者优先。请为不同队伍独立组网。
-
-## 权限
-
-提交器只对自己的队伍开放：放置时即绑定到放置者的任务队伍，同队伍的成员默认都能打开 GUI、拨开关，别的队伍打不开，右键会提示「不属于你的任务队伍」。OP（权限等级 2）可以打开任意一台，方便排查绑定出错的情况。
-
-打开 GUI、切换配色和切换自动消耗都会检查 `canPlayerEdit`。本分支通过 AE2 的 `MachineSource` 访问存储，队伍检查只保护机器操作。请在多人服上用领地保护隔离各队的线缆和存储，避免其他队伍接入同一网络。
-
-## GUI 状态
-
-- 已连接，正在巡检任务
-- 已接入，等待频道或电力
-- 未连接到 ME 网络
-- 放置者没有所属任务队伍
-- 同一网络只能有一台提交器
-- 巡检出错，已写入服务端日志
-- 待退还物品，请检查 ME 存储空间
-
-## 多人服配置
-
-配置文件在 `config/ae2s_task_submitter.cfg`。旧配置中的 `inventoryIndexTicks` 已停止使用，可以保留。
-
-| 键 | 默认值 | 说明 |
-| --- | ---: | --- |
-| `scanIntervalTicks` | 20 | 普通任务巡检周期，按坐标错峰 |
-| `defaultAutoConsume` | false | 新机器的自动消耗开关 |
-| `repeatCooldownTicks` | 600 | 同一任务再次完成前的最短间隔 |
-| `tasksPerScan` | 256 | 一次普通巡检最多检查的任务数，已完成和未解锁的任务也占名额 |
-| `scanBudgetMicros` | 1000 | 单台机器每次执行的软预算，单位为微秒 |
-| `serverBudgetMicros` | 3000 | 全部维度的提交器共用的每 tick 软预算，单位为微秒 |
-| `candidatesPerSlice` | 512 | 每次执行最多检查的候选物品数 |
-
-建议先用默认值采样。优先保 TPS 时可以调低 `serverBudgetMicros`，匹配延迟会相应增加。任务书有 10,000 个物品任务时，按默认值和 20 TPS 计算，普通任务轮转一遍至少需要约 40 秒。预算用尽或队列积压时会更久。
-
-## 查询和调度
-
-1. 在服务端 tick 末尾按入队顺序执行，每台机器最多排队一次。达到全服时间预算后，剩余机器在后续 tick 继续。所有 AE2 和 FTB 操作均在服务端线程执行。
-2. 用 FTB 队伍依赖缓存跳过未解锁的条件，保留 FLEXIBLE 规则。任务书没有互斥关系时，普通且不要求顺序完成的物品任务可以先检查章节前置和库存，库存足够时再调用完整的 `canStart`。提交前复核任务、队伍进度和消费方式。
-3. 普通任务先用 `KeyCounter.get` 查精确键，够用即停。不足时用 `forEachFuzzy(IGNORE_ALL)` 查相同物品的变体。简单矿辞过滤器只查矿辞成员对应的物品组，通配元数据和 NBT 仍交给 FTB 判定。矿辞注册变化会触发候选更新。
-4. 单目标、静态 NBT 任务可复用 `ItemTask.test` 对同一 AE2 物品键的判断。全服最多缓存 1,024 条任务规则和 4,096 个弱引用结果，不缓存库存数量。动态过滤器和自定义能力等不适用的情况继续调用 FTB。任务列表刷新或停服时清理。
-5. 未知或复合过滤器、超预算的变体查询单独排队。每台机器只保留一个分批查询。每批重新读取数量，最后用模拟抽取复核。跨批期间队伍、存储、进度、目标数量或消费规则变化时取消旧查询。优先匹配的物品无法取出时，再排队检查其他匹配项。
-6. 库存、需求和退款数量均采用 `long`。同一种物品即使有上亿件，提交器也按物品键向 AE2 请求数量，不按件数或堆叠数循环。实际耗时还取决于匹配变体数、挂载数量和外部存储实现。
-7. 时间预算为软上限。宽泛过滤器可能需要遍历整个网络。为了避免跨 tick 使用可变迭代器，首次遍历会暂存剩余候选键的引用，后续分批运行匹配。AE2 自身缓存重建、单次模组回调、最终的全额核验和扣料仍可能超时。
-
-## 调试和压测
-
-- `/ae2sts reset` 清零计时和计数，开始采样。
-- `/ae2sts stats` 显示汇总和峰值最高的 10 台机器。`/ae2sts stats all` 列出全部。需要 OP 权限。
-- `tick peak` 为全服提交器在单个 tick 内合计执行的最高耗时。`over budget` 统计实际超过软预算的 tick 数。`queued` 显示当前等待执行的机器数，`peak backlog` 是 tick 结束时积压机器数的峰值。
-- `last`、`avg`、`peak` 为一次执行的耗时，包含同步抽取和进度更新。`tasks`、`candidates` 为最近一次的检查数，`yields` 为因分批或预算提前结束的累计次数。汇总平均值包含空闲机器，诊断时应同时检查工作机器的峰值。
-- 用 JDK 25 执行 `./gradlew inventoryBenchmark --offline` 可分别复测 709 个任务的解锁和缺货预筛、5 万种库存的矿辞匹配、重复 NBT 判断和多网络精确查询。精确查询每个网络挂载 16 个模拟存储，前 15 个为空，最后一个有货。数量组轮换测量，预热 60 轮后记录 101 轮中位数和 P95。各场景独立计时，不执行真实世界 tick、实际扣料、任务进度写入或玩家同步。
-
-## 边界情况
-
-- 扫描过程中新增的变体可能要等到下一轮匹配。缓存暂时少报时也会延迟提交。
-- 退款依赖存储实现正确报告抽取和插入数量。第三方存储在实际移动物品后才抛异常、强制移除方块或服务器异常退出时，跨模组操作无法保证原子性。请勿在退款期间拆网或强制替换提交器。
-
-## 构建
-
-使用 JDK 25 和仓库自带的 Gradle Wrapper。AE2S 开发依赖由 Gradle 解析。以下三个 JAR 需要从相同版本整合包的 `mods/` 目录取得，文件名需与表中一致。
-
-| 必需文件 | 用途 |
-| --- | --- |
-| `FTB-Library-NovaEng-5.5.4-modern.8.jar` | FTB 基础库 |
-| `FTBQuests-1202.10.0-modern.22.jar` | 任务系统 |
-| `ItemFilters-1.0.4.2.jar` | 物品匹配 |
-
-将这些文件放入项目根目录的 `libs/`，可选的 `FTB-Utilities-NovaEng-5.5.1-modern.2.jar` 放在同一目录即可参与运行时集成。Windows 使用以下命令，Linux 和 macOS 使用 `./gradlew build`。
-
-```powershell
-.\gradlew.bat build
-```
-
-也可以直接指定整合包的 `mods/` 路径。Gradle 只读取上面列出的文件。
-
-```powershell
-.\gradlew.bat build "-PlocalModsDir=D:/Minecraft/MyPack/mods"
-```
-
-固定路径可写入项目根目录的 `local.properties`，例如 `localModsDir=D:/Minecraft/MyPack/mods`。开发客户端默认用户名为 `DevPlayer`，也可在同一文件设置 `minecraft_username`。本机配置和依赖不进入 Git。CI 可设置环境变量 `ORG_GRADLE_PROJECT_localModsDir`，运行 `verifyLocalMods` 能单独检查必需文件。
-
-产物在 `build/libs/ae2s_task_submitter-<版本>.jar`。离线也能构建（依赖都已在 Gradle 缓存里）：
-
-```
-.\gradlew.bat build --offline
-```
-
-格式化走 FormatJ（google-java-format），`build` 会先跑 `formatJavaCheck`；格式不合规时执行：
-
-```
-.\gradlew.bat formatJavaApply
-```
+</details>
